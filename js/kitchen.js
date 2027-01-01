@@ -1,0 +1,711 @@
+/* =========================================================
+   🍫 퐁듀 & 따뜻한 주방 — kitchen.js
+   🧀 치즈 퐁듀 · 🍫 초코 퐁듀 (보글보글 냄비에 빵·딸기·마시멜로·브로콜리·프레첼 찍어 냠냠)
+   ☕ 핫코코아 (휘핑 짜기 · 마시멜로 톡톡 · 시나몬 사르르 · 한 모금)
+   ========================================================= */
+(function(){
+  'use strict';
+  const LP = window.LP;
+  const W = 900, H = 700;
+  const EMOJI_FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji","Twemoji Mozilla",sans-serif';
+
+  const CONTENTS = {
+    cheese: { base: '#f2b93c', light: '#ffe391', dark: '#c1841a', drip: 'rgba(246,196,70,.96)', rim: '#8a4a12' },
+    choco:  { base: '#6b361c', light: '#b06a38', dark: '#3f1c0a', drip: 'rgba(104,56,29,.96)', rim: '#2c1206' }
+  };
+  const DIP_DEF = [
+    { id: 'bread',      emoji: '🍞', name: '빵' },
+    { id: 'strawberry', emoji: '🍓', name: '딸기' },
+    { id: 'marsh',      emoji: '🍡', name: '마시멜로' },
+    { id: 'broccoli',   emoji: '🥦', name: '브로콜리' },
+    { id: 'pretzel',    emoji: '🥨', name: '프레첼' }
+  ];
+  const SLOTS = [ { x: 700, y: 218 }, { x: 822, y: 218 }, { x: 700, y: 350 }, { x: 822, y: 350 }, { x: 761, y: 484 } ];
+
+  const S = {
+    active: false, tab: 'cheese', tool: 'whip',
+    dippers: DIP_DEF.map(d => Object.assign({}, d, { dipped: false, eaten: false })),
+    selected: 'bread', board: [], anim: null, eatFx: [],
+    bubbles: [],
+    // cocoa
+    marsh: [], cinnaSpecks: [], creamBlobs: [], sipT: 0, sipped: false
+  };
+
+  let canvas, ctx, bgImg = null, creamCanvas, creamCtx, cinnaCanvas, cinnaCtx, fxEl;
+  let rafId = 0, lastSquirt = 0, lastSprinkle = 0, lastBubble = 0, lastMarsh = null;
+  let dragging = false, pointerId = null;
+
+  function rr(c, x, y, w, h, r){
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function emoji(c, ch, x, y, size){
+    c.save();
+    c.font = size + 'px ' + EMOJI_FONT;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(ch, x, y);
+    c.restore();
+  }
+  function now(){ return performance.now(); }
+  function seeded(seed){ let s = seed; return function(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+
+  /* =========================================================
+     배경 · 무대
+     ========================================================= */
+  function drawCover(c, img, dx, dy, dw, dh){
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if(!iw || !ih) return;
+    const s = Math.max(dw / iw, dh / ih);
+    const sw = Math.min(iw, dw / s), sh = Math.min(ih, dh / s);
+    c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, dx, dy, dw, dh);
+  }
+
+  /* =========================================================
+     🫕 퐁듀
+     ========================================================= */
+  function getDipper(id){ return S.dippers.find(d => d.id === id); }
+  function nextAvailable(){
+    return S.dippers.find(d => !d.dipped && !d.eaten) || null;
+  }
+  function syncFondueUI(){
+    document.querySelectorAll('#fondue-dippers .chip').forEach(ch => {
+      const d = getDipper(ch.dataset.dip); if(!d) return;
+      ch.classList.toggle('on', d.id === S.selected && !d.dipped);
+      ch.classList.toggle('done', d.dipped && !d.eaten);
+      ch.classList.toggle('eaten', d.eaten);
+      ch.disabled = d.eaten;
+    });
+  }
+  function selectDipper(id){
+    const d = getDipper(id); if(!d) return;
+    if(d.dipped && !d.eaten){ LP.toast('이미 퐁듀에 푹 찍었어! 접시에서 냠냠 해 봐 😋', 1700); return; }
+    if(d.eaten){ LP.toast('이미 냠냠 먹었어 😋 다른 재료를 골라 봐!', 1600); return; }
+    S.selected = id;
+    syncFondueUI();
+    try{ LP.sfx.tick(); }catch(e){}
+  }
+  function dipSelected(){
+    if(S.anim) return;
+    let d = getDipper(S.selected);
+    if(!d || d.dipped || d.eaten){
+      d = nextAvailable();
+      if(!d){
+        LP.toast('모든 재료를 다 찍었어! 😋 냠냠 해 봐!');
+        return;
+      }
+      S.selected = d.id;
+      syncFondueUI();
+    }
+    if(S.board.length >= 5) return;
+    const slot = SLOTS[S.board.length];
+    S.anim = { dipper: d, slot: slot, start: now(), dur: 1450, sounds: { a: false, b: false, c: false } };
+    try{ LP.sfx.plop(); }catch(e){}
+    LP.host.say('kitchen', LP.pick(['퐁듀에 푹~ 보글보글!', '보글보글 맛있게 익는 중~ 🫕']), { ms: 1500 });
+  }
+  function finishDip(){
+    const a = S.anim; if(!a) return;
+    const d = a.dipper;
+    d.dipped = true;
+    S.board.push(d.id);
+    S.anim = null;
+    try{ LP.sfx.dipOut(); }catch(e){}
+    syncFondueUI();
+    const avail = nextAvailable();
+    if(avail){ S.selected = avail.id; }
+    syncFondueUI();
+    if(S.dippers.every(x => x.dipped)){
+      LP.host.cheer('kitchen', '우와, 다 찍었다! 이제 냠냠 😋');
+      LP.toast('🧀 퐁듀 완성! 접시 위 재료를 톡 누르거나 냠냠 먹기!', 2200);
+    }
+  }
+  function eatDipper(id){
+    const d = getDipper(id); if(!d || !d.dipped || d.eaten) return;
+    const idx = S.board.indexOf(id);
+    const slot = SLOTS[idx >= 0 ? idx : 0];
+    d.eaten = true;
+    d.dipped = false;
+    S.board = S.board.filter(x => x !== id);
+    // 접시 자리 다시 정렬
+    S.eatFx.push({ x: slot.x, y: slot.y, start: now() });
+    try{ LP.sfx.nom(); }catch(e){}
+    if(idx >= 0) LP.sparks(fxEl, slot.x / W * fxEl.clientWidth, slot.y / H * fxEl.clientHeight, 7, ['😋','✨','💛']);
+    syncFondueUI();
+    const avail = nextAvailable();
+    if(avail && (!getDipper(S.selected) || getDipper(S.selected).dipped || getDipper(S.selected).eaten)){ S.selected = avail.id; }
+    syncFondueUI();
+    if(S.dippers.every(x => x.eaten)){
+      LP.host.cheer('kitchen', '와! 다 먹었어! 맛있었어요? 😋');
+      LP.toast('🎉 냠냠 다 먹었어! 맛있었어요!', 2200);
+      LP.sparks(fxEl, fxEl.clientWidth / 2, fxEl.clientHeight / 2, 14, ['🎉','✨','🧀','🍫','💛']);
+    } else {
+      LP.host.cheer('kitchen', LP.pick(['냠냠! 치즈가 쭉쭉 늘어나~', '음~ 최고야 😋', '정말 잘한다 👏']));
+    }
+  }
+  function yumButton(){
+    const firstId = S.board[0];
+    if(firstId){ eatDipper(firstId); return; }
+    if(S.anim){ LP.toast('퐁듀에 푹 담그는 중~ 잠깐만! 🫕', 1400); return; }
+    if(S.dippers.every(x => x.eaten)){ LP.toast('다 먹었어! 🔄 새 냄비를 눌러 봐 😋', 1700); return; }
+    LP.toast('먼저 냄비를 콕 눌러 재료를 퐁듀에 찍어 봐! 🫕', 1800);
+  }
+  function resetFondue(silent){
+    S.dippers.forEach(d => { d.dipped = false; d.eaten = false; });
+    S.board = []; S.anim = null; S.eatFx = [];
+    S.selected = DIP_DEF[0].id;
+    syncFondueUI();
+    if(!silent){ LP.toast('🫕 새 냄비 준비 완료!'); try{ LP.sfx.popSoft(); }catch(e){} }
+  }
+
+  function drawFondue(t){
+    const C = CONTENTS[S.tab === 'choco' ? 'choco' : 'cheese'];
+    const cx = 450;
+    const rimY = 318;
+
+    /* 탁자 위 냄비 받침 + 작은 불꽃 */
+    const st = ctx.createLinearGradient(0, 470, 0, 560);
+    st.addColorStop(0, '#4a4038'); st.addColorStop(1, '#221b16');
+    rr(ctx, cx - 96, 486, 192, 58, 14); ctx.fillStyle = st; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,220,170,.25)'; ctx.lineWidth = 3; rr(ctx, cx - 88, 492, 176, 12, 6); ctx.stroke();
+    // 받침 불꽃
+    for(let i = 0; i < 5; i++){
+      const fx = cx - 44 + i * 22;
+      const fh = 22 + Math.sin(t / 140 + i * 1.9) * 8;
+      const g = ctx.createLinearGradient(0, 546, 0, 546 - fh);
+      g.addColorStop(0, 'rgba(255,120,30,.9)'); g.addColorStop(0.6, 'rgba(255,190,70,.85)'); g.addColorStop(1, 'rgba(255,235,150,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(fx - 8, 546); ctx.quadraticCurveTo(fx - 5, 546 - fh * 0.5, fx, 546 - fh);
+      ctx.quadraticCurveTo(fx + 5, 546 - fh * 0.5, fx + 8, 546); ctx.closePath(); ctx.fill();
+    }
+
+    /* 냄비 그림자 */
+    ctx.save();
+    ctx.fillStyle = 'rgba(40,18,6,.35)';
+    ctx.beginPath(); ctx.ellipse(cx, 548, 140, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    /* 냄비 손잡이 */
+    ctx.fillStyle = '#7c1d18';
+    rr(ctx, cx - 196, rimY + 6, 54, 30, 15); ctx.fill();
+    rr(ctx, cx + 142, rimY + 6, 54, 30, 15); ctx.fill();
+    ctx.fillStyle = 'rgba(255,200,150,.35)';
+    rr(ctx, cx - 190, rimY + 11, 40, 7, 4); ctx.fill();
+    rr(ctx, cx + 148, rimY + 11, 40, 7, 4); ctx.fill();
+
+    /* 냄비 몸통 (빨간 에나멜) */
+    const pg = ctx.createLinearGradient(cx - 150, 0, cx + 150, 0);
+    pg.addColorStop(0, '#8f221c'); pg.addColorStop(0.22, '#c9403a'); pg.addColorStop(0.5, '#e2605a'); pg.addColorStop(0.72, '#b93630'); pg.addColorStop(1, '#7d1c17');
+    ctx.beginPath();
+    ctx.moveTo(cx - 150, rimY);
+    ctx.bezierCurveTo(cx - 146, rimY + 90, cx - 128, rimY + 150, cx - 104, rimY + 176);
+    ctx.quadraticCurveTo(cx, rimY + 202, cx + 104, rimY + 176);
+    ctx.bezierCurveTo(cx + 128, rimY + 150, cx + 146, rimY + 90, cx + 150, rimY);
+    ctx.closePath();
+    ctx.fillStyle = pg; ctx.fill();
+    // 에나멜 하이라이트
+    ctx.save();
+    ctx.globalAlpha = .28; ctx.fillStyle = '#fff3e0';
+    ctx.beginPath(); ctx.ellipse(cx - 78, rimY + 70, 16, 52, 0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // 냄비 테두리
+    ctx.beginPath(); ctx.ellipse(cx, rimY, 152, 42, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#6d1611'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, rimY, 152, 42, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,190,150,.35)'; ctx.stroke();
+
+    /* 보글보글 내용물 */
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(cx, rimY + 4, 134, 34, 0, 0, Math.PI * 2); ctx.clip();
+    const cg = ctx.createRadialGradient(cx - 30, rimY - 6, 10, cx, rimY + 8, 150);
+    cg.addColorStop(0, C.light); cg.addColorStop(0.55, C.base); cg.addColorStop(1, C.dark);
+    ctx.fillStyle = cg; ctx.fillRect(cx - 150, rimY - 40, 300, 90);
+    // 출렁임 물결
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 4;
+    for(let k = 0; k < 2; k++){
+      ctx.beginPath();
+      for(let x = -130; x <= 130; x += 10){
+        const y = rimY + 4 + (k === 0 ? -8 : 8) + Math.sin(x / 24 + t / 300 + k * 1.6) * 5;
+        if(x === -130) ctx.moveTo(cx + x, y); else ctx.lineTo(cx + x, y);
+      }
+      ctx.stroke();
+    }
+    // 방울
+    const rnd = seeded(4711);
+    for(let i = 0; i < 9; i++){
+      const bx = cx + (rnd() * 2 - 1) * 108;
+      const off = rnd() * 26;
+      const phase = ((t / (900 + rnd() * 700)) + rnd()) % 1;
+      const rr0 = 3 + phase * (11 + rnd() * 9);
+      const by = rimY + 4 + off - phase * 12;
+      ctx.beginPath(); ctx.arc(bx, by, rr0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.16 * (1 - phase)).toFixed(3) + ')';
+      ctx.fill();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 * (1 - phase)).toFixed(3) + ')'; ctx.stroke();
+    }
+    ctx.restore();
+    // 보글 방울 소리 (가끔)
+    if(now() - lastBubble > 760 && !S.anim){
+      lastBubble = now();
+      try{ LP.sfx.bubble(0, 0.8 + Math.random() * 0.5); }catch(e){}
+    }
+
+    /* 김 모락모락 */
+    drawSteam(cx, rimY - 26, t, 5, 150);
+
+    /* 접시(나무 도마) 위에 담긴 재료 */
+    const bx = 618, by = 118, bw = 282, bh = 494;
+    ctx.save();
+    ctx.shadowColor = 'rgba(20,8,2,.45)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
+    const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bg.addColorStop(0, '#b8804b'); bg.addColorStop(0.5, '#9a673b'); bg.addColorStop(1, '#7b4e29');
+    rr(ctx, bx, by, bw, bh, 26); ctx.fillStyle = bg; ctx.fill();
+    ctx.restore();
+    rr(ctx, bx, by, bw, bh, 26); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,220,170,.28)'; ctx.stroke();
+    ctx.save(); ctx.globalAlpha = .14; ctx.strokeStyle = '#3c220e'; ctx.lineWidth = 3;
+    for(let i = 0; i < 5; i++){
+      ctx.beginPath(); ctx.moveTo(bx + 26, by + 70 + i * 92); ctx.bezierCurveTo(bx + 100, by + 52 + i * 92, bx + 190, by + 92 + i * 92, bx + bw - 24, by + 70 + i * 92); ctx.stroke();
+    }
+    ctx.restore();
+    // 접시 라벨
+    ctx.save();
+    ctx.font = '700 22px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,238,210,.85)';
+    ctx.fillText('퐁듀 접시', bx + bw / 2, by + 36);
+    ctx.restore();
+
+    // 담긴 재료 그리기
+    S.board.forEach((id, i) => {
+      const d = getDipper(id), sl = SLOTS[i]; if(!d || !sl) return;
+      const bob = Math.sin(t / 420 + i * 1.3) * 2;
+      // 퐁듀 옷 코팅
+      ctx.fillStyle = C.drip;
+      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + 24 + bob, 36, 19, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x - 22, sl.y + 38 + bob, 7, 12, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x + 20, sl.y + 40 + bob, 6, 14, -0.15, 0, Math.PI * 2); ctx.fill();
+      // 재료
+      emoji(ctx, d.emoji, sl.x, sl.y - 4 + bob, 76);
+      // 반짝
+      ctx.fillStyle = 'rgba(255,250,220,.85)';
+      ctx.beginPath(); ctx.arc(sl.x - 18, sl.y - 20 + bob, 3.2, 0, Math.PI * 2); ctx.fill();
+    });
+
+    /* 찍는 중 애니메이션 */
+    if(S.anim){
+      const a = S.anim;
+      const u = Math.min(1, (now() - a.start) / a.dur);
+      const d = a.dipper;
+      const homeP = { x: 640, y: 96 };
+      const potP = { x: cx, y: rimY + 4 };
+      const liftP = { x: cx + 40, y: rimY - 54 };
+      const slotP = { x: a.slot.x, y: a.slot.y - 4 };
+      let p;
+      let coatA = 0;
+      if(u < 0.36){
+        const k = u / 0.36; const e = k * k;
+        p = { x: homeP.x + (potP.x - homeP.x) * e, y: homeP.y + (potP.y - homeP.y) * e };
+      } else if(u < 0.64){
+        const k = (u - 0.36) / 0.28;
+        p = { x: potP.x + Math.sin(k * Math.PI * 2) * 46, y: potP.y + Math.sin(k * Math.PI * 5) * 8 };
+        coatA = Math.min(1, k * 1.4);
+        if(!a.sounds.a && k > 0.15){ a.sounds.a = true; try{ LP.sfx.bubble(.02, 1.1); }catch(e){} ringRipple(cx, rimY + 4); }
+        if(!a.sounds.b && k > 0.62){ a.sounds.b = true; try{ LP.sfx.bubble(.02, 1.4); }catch(e){} ringRipple(cx + 30, rimY + 4); }
+      } else {
+        const k = (u - 0.64) / 0.36; const e = 1 - Math.pow(1 - k, 3);
+        p = { x: liftP.x + (slotP.x - liftP.x) * e, y: liftP.y + (slotP.y - liftP.y) * e };
+        coatA = 1;
+      }
+      // 포크 막대
+      ctx.save();
+      ctx.strokeStyle = 'rgba(210,170,110,.9)'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(884, 22); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,235,200,.55)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(884, 22); ctx.lineTo(p.x, p.y); ctx.stroke();
+      ctx.restore();
+      // 코팅
+      if(coatA > 0){
+        ctx.save(); ctx.globalAlpha = coatA; ctx.fillStyle = C.drip;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 22, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      emoji(ctx, d.emoji, p.x, p.y, 76);
+      if(u >= 1) finishDip();
+    }
+
+    /* 냠냠 이펙트 */
+    S.eatFx = S.eatFx.filter(f => {
+      const k = (now() - f.start) / 720;
+      if(k >= 1) return false;
+      ctx.save(); ctx.globalAlpha = 1 - k;
+      ctx.font = '58px ' + EMOJI_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('😋', f.x, f.y - 10 - k * 46);
+      ctx.restore();
+      return true;
+    });
+  }
+
+  let ripples = [];
+  function ringRipple(x, y){ ripples.push({ x: x, y: y, start: now() }); }
+  function drawRipples(){
+    ripples = ripples.filter(rp => {
+      const k = (now() - rp.start) / 620;
+      if(k >= 1) return false;
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 * (1 - k)).toFixed(3) + ')'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(rp.x, rp.y, 20 + k * 90, 8 + k * 26, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      return true;
+    });
+  }
+
+  function drawSteam(cx, baseY, t, n, height){
+    ctx.save();
+    for(let i = 0; i < n; i++){
+      const phase = (t / 2800 + i / n) % 1;
+      const x0 = cx - 80 + i * (160 / Math.max(1, n - 1));
+      const y0 = baseY - phase * height * 0.4;
+      const sway = Math.sin(t / 700 + i * 1.4 + phase * 4) * 16;
+      const alpha = Math.sin(Math.PI * Math.min(1, phase * 1.15)) * 0.34;
+      if(alpha <= 0) continue;
+      const grd = ctx.createLinearGradient(0, y0, 0, y0 - height);
+      grd.addColorStop(0, 'rgba(255,250,240,' + (alpha * 0.4).toFixed(3) + ')');
+      grd.addColorStop(0.5, 'rgba(255,250,240,' + alpha.toFixed(3) + ')');
+      grd.addColorStop(1, 'rgba(255,250,240,0)');
+      ctx.strokeStyle = grd; ctx.lineWidth = 13 - i * 0.8; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.bezierCurveTo(x0 + sway, y0 - height * 0.35, x0 - sway, y0 - height * 0.65, x0 + sway * 0.6, y0 - height);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* =========================================================
+     ☕ 핫코코아
+     ========================================================= */
+  function resetCocoa(silent){
+    if(creamCtx) creamCtx.clearRect(0, 0, W, H);
+    if(cinnaCtx) cinnaCtx.clearRect(0, 0, W, H);
+    S.marsh = []; S.cinnaSpecks = []; S.creamBlobs = []; S.sipT = 0; S.sipped = false;
+    if(!silent){ LP.toast('☕ 새 핫코코아 한 잔!'); try{ LP.sfx.popSoft(); }catch(e){} }
+  }
+  function stampCream(x, y){
+    if(!creamCtx) return;
+    const r = 24 + Math.random() * 8;
+    const blots = [[0, 0, r], [r * 0.7, r * 0.25, r * 0.78], [-r * 0.7, r * 0.3, r * 0.7], [0, -r * 0.55, r * 0.7], [0, r * 0.5, r * 0.75]];
+    blots.forEach(([dx, dy, rr0]) => {
+      const g = creamCtx.createRadialGradient(x + dx - rr0 * 0.3, y + dy - rr0 * 0.35, 2, x + dx, y + dy, rr0);
+      g.addColorStop(0, '#fffdf6'); g.addColorStop(0.65, '#fdf3df'); g.addColorStop(1, '#ecd9b8');
+      creamCtx.fillStyle = g;
+      creamCtx.beginPath(); creamCtx.arc(x + dx, y + dy, rr0, 0, Math.PI * 2); creamCtx.fill();
+    });
+    // 살짝 갈색 시나몬 듬뿍? 휘핑 결
+    creamCtx.strokeStyle = 'rgba(210,175,125,.55)'; creamCtx.lineWidth = 3; creamCtx.lineCap = 'round';
+    creamCtx.beginPath(); creamCtx.arc(x, y, r * 0.62, 0.3, 2.2); creamCtx.stroke();
+    S.creamBlobs.push({ x: x, y: y });
+  }
+  function placeMarsh(x, y){
+    // 컵 안쪽(코코아 표면 근처)에만
+    const dx = (x - 450) / 150, dy = (y - 338) / 52;
+    if(dx * dx + dy * dy > 1.05){
+      LP.toast('컵 안쪽에 톡 놓아 줘! 🍬', 1300);
+      return;
+    }
+    if(S.marsh.length >= 26) return;
+    S.marsh.push({ x: x + LP.rand(-8, 8), y: y + LP.rand(-4, 4), rot: LP.rand(-0.4, 0.4), s: LP.rand(0.9, 1.1) });
+    try{ LP.sfx.tok(); }catch(e){}
+  }
+  function sprinkleCinna(x, y){
+    if(!cinnaCtx) return;
+    for(let i = 0; i < 7; i++){
+      const a = Math.random() * Math.PI * 2, d = Math.random() * 34;
+      const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+      cinnaCtx.fillStyle = LP.pick(['rgba(150,86,40,.55)', 'rgba(190,120,60,.5)', 'rgba(120,66,30,.45)', 'rgba(240,220,190,.6)']);
+      cinnaCtx.beginPath(); cinnaCtx.arc(px, py, 1.2 + Math.random() * 1.8, 0, Math.PI * 2); cinnaCtx.fill();
+    }
+  }
+  function sipCocoa(){
+    S.sipped = true;
+    S.sipT = now();
+    try{ LP.sfx.sip(); }catch(e){}
+    LP.host.cheer('kitchen', LP.pick(['음~ 달콤 따뜻해! ☕', '몸이 녹아~ 😋', '한 모금 더! 😋']));
+    LP.toast(S.creamBlobs.length + S.marsh.length + S.cinnaSpecks.length > 0 ? '☕ 꿀꺽~ 완성한 핫코코아를 마셨어!' : '☕ 꿀꺽~ 따뜻한 코코아 한 모금!', 1700);
+  }
+
+  function drawCocoa(t){
+    const cx = 450;
+    // 접시(빨간 트레이) + 그림자
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,14,6,.4)';
+    ctx.beginPath(); ctx.ellipse(cx, 616, 215, 36, 0, 0, Math.PI * 2); ctx.fill();
+    const tg = ctx.createLinearGradient(0, 560, 0, 650);
+    tg.addColorStop(0, '#b7342c'); tg.addColorStop(1, '#7e1d18');
+    ctx.beginPath(); ctx.ellipse(cx, 604, 206, 42, 0, 0, Math.PI * 2); ctx.fillStyle = tg; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,214,170,.35)'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, 596, 190, 33, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,160,120,.25)'; ctx.fill();
+    ctx.restore();
+
+    // 머그잔 손잡이
+    ctx.save();
+    ctx.strokeStyle = '#efe3d0'; ctx.lineWidth = 30; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx + 148, 458, 58, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+    ctx.strokeStyle = '#c9b697'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(cx + 148, 458, 58, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+    ctx.restore();
+
+    // 머그 본체 (크림빛 세라믹)
+    const mg = ctx.createLinearGradient(cx - 152, 0, cx + 152, 0);
+    mg.addColorStop(0, '#d8c8ae'); mg.addColorStop(0.24, '#fffaf0'); mg.addColorStop(0.55, '#fdf3e0'); mg.addColorStop(0.82, '#e8d6ba'); mg.addColorStop(1, '#c4ad8c');
+    ctx.beginPath();
+    ctx.moveTo(cx - 152, 338);
+    ctx.bezierCurveTo(cx - 152, 500, cx - 132, 598, cx - 104, 604);
+    ctx.quadraticCurveTo(cx, 638, cx + 104, 604);
+    ctx.bezierCurveTo(cx + 132, 598, cx + 152, 500, cx + 152, 338);
+    ctx.closePath();
+    ctx.fillStyle = mg; ctx.fill();
+    // 북유럽 자수 띠 (빨간 눈꽃 무늬)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - 152, 338);
+    ctx.bezierCurveTo(cx - 152, 500, cx - 132, 598, cx - 104, 604);
+    ctx.quadraticCurveTo(cx, 638, cx + 104, 604);
+    ctx.bezierCurveTo(cx + 132, 598, cx + 152, 500, cx + 152, 338);
+    ctx.closePath(); ctx.clip();
+    ctx.fillStyle = 'rgba(192,52,43,.88)';
+    ctx.fillRect(cx - 160, 470, 320, 12);
+    ctx.fillRect(cx - 160, 512, 320, 6);
+    ctx.fillRect(cx - 160, 530, 320, 6);
+    for(let i = 0; i < 9; i++){
+      const px = cx - 128 + i * 32;
+      ctx.beginPath();
+      ctx.moveTo(px, 486); ctx.lineTo(px + 12, 500); ctx.lineTo(px, 506); ctx.lineTo(px - 12, 500); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // 입술 테두리
+    ctx.beginPath(); ctx.ellipse(cx, 338, 152, 48, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8ecdb'; ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = '#c8b18f'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, 340, 132, 39, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#5c2e16'; ctx.fill();
+
+    // 핫코코아 표면
+    const lg = ctx.createRadialGradient(cx - 36, 330, 6, cx, 344, 130);
+    lg.addColorStop(0, '#8e5229'); lg.addColorStop(0.55, '#6b3a1c'); lg.addColorStop(1, '#48240f');
+    ctx.beginPath(); ctx.ellipse(cx, 342, 126, 34, 0, 0, Math.PI * 2); ctx.fillStyle = lg; ctx.fill();
+    // 표면 출렁임 링
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,220,170,.25)';
+    ctx.beginPath(); ctx.ellipse(cx, 342, 88 + Math.sin(t / 600) * 5, 23 + Math.sin(t / 600) * 1.5, 0, 0, Math.PI * 2); ctx.stroke();
+
+    // 마시멜로
+    S.marsh.forEach(m => {
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot); ctx.scale(m.s, m.s);
+      ctx.fillStyle = 'rgba(50,22,8,.35)'; rr(ctx, -15, -11, 32, 27, 9); ctx.fill();
+      const gg = ctx.createLinearGradient(-16, -14, 16, 14);
+      gg.addColorStop(0, '#fffdf8'); gg.addColorStop(0.6, '#fdf0e2'); gg.addColorStop(1, '#eecfb8');
+      rr(ctx, -16, -14, 32, 27, 9); ctx.fillStyle = gg; ctx.fill();
+      ctx.strokeStyle = 'rgba(200,150,120,.5)'; ctx.lineWidth = 2; rr(ctx, -16, -14, 32, 27, 9); ctx.stroke();
+      ctx.restore();
+    });
+
+    // 휘핑크림 · 시나몬 레이어
+    if(creamCtx) ctx.drawImage(creamCanvas, 0, 0);
+    if(cinnaCtx) ctx.drawImage(cinnaCanvas, 0, 0);
+
+    // 김 모락모락
+    drawSteam(cx, 282, t, 4, 150);
+
+    // 꿀꺽~ 표시
+    if(S.sipT){
+      const k = (now() - S.sipT) / 1000;
+      if(k < 1){
+        ctx.save(); ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, k * 1.1)); ctx.font = '700 44px Jua, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff3d8'; ctx.strokeStyle = 'rgba(60,30,10,.65)'; ctx.lineWidth = 8; ctx.lineJoin = 'round';
+        ctx.strokeText('꿀꺽~', cx + 6, 392 - k * 34); ctx.fillText('꿀꺽~', cx + 6, 392 - k * 34);
+        ctx.restore();
+      } else { S.sipT = 0; }
+    }
+
+    // 코코아 잔 장식: 시나몬 스틱 & 코코아 빈
+    ctx.save(); ctx.translate(748, 566); ctx.rotate(-0.5);
+    ctx.fillStyle = '#7a4a22'; rr(ctx, -10, -66, 20, 132, 9); ctx.fill();
+    ctx.fillStyle = 'rgba(255,210,150,.35)'; rr(ctx, -5, -62, 6, 124, 3); ctx.fill();
+    ctx.restore();
+    [[640, 590, 0.3], [664, 606, -0.4], [628, 612, 0.1]].forEach(([bx, by, rot]) => {
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
+      const bg2 = ctx.createLinearGradient(0, -12, 0, 12);
+      bg2.addColorStop(0, '#7c4624'); bg2.addColorStop(1, '#4a2612');
+      ctx.fillStyle = bg2; ctx.beginPath(); ctx.ellipse(0, 0, 13, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,210,160,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.quadraticCurveTo(0, 3, 8, 0); ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  /* =========================================================
+     렌더 루프
+     ========================================================= */
+  function render(){
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if(bgImg) drawCover(ctx, bgImg, 0, 0, W, H);
+    else { ctx.fillStyle = '#6b4423'; ctx.fillRect(0, 0, W, H); }
+    // 바닥 비네트
+    const vg = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.3, W / 2, H / 2, H * 0.86);
+    vg.addColorStop(0, 'rgba(20,10,4,0)'); vg.addColorStop(1, 'rgba(20,10,4,.42)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    const t = now();
+    if(S.tab === 'cocoa') drawCocoa(t);
+    else { drawRipples(); drawFondue(t); }
+  }
+  function loop(){
+    if(!S.active) return;
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  /* =========================================================
+     탭 · 도구 전환
+     ========================================================= */
+  function setTab(tab){
+    if(['cheese', 'choco', 'cocoa'].indexOf(tab) < 0) return;
+    const wasCocoa = S.tab === 'cocoa';
+    S.tab = tab;
+    document.querySelectorAll('#kitchen-tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.kitchenTab === tab));
+    const fonduePanel = LP.$('fondue-panel'), cocoaPanel = LP.$('cocoa-panel');
+    if(tab === 'cocoa'){
+      if(fonduePanel) fonduePanel.hidden = true;
+      if(cocoaPanel) cocoaPanel.hidden = false;
+    } else {
+      if(fonduePanel) fonduePanel.hidden = false;
+      if(cocoaPanel) cocoaPanel.hidden = true;
+      if(wasCocoa || S.fondueKind !== tab){ resetFondue(true); }
+      S.fondueKind = tab;
+      syncFondueUI();
+    }
+    try{ LP.sfx.popSoft(); }catch(e){}
+    LP.host.say('kitchen', tab === 'cocoa' ? '☕ 뜨끈한 핫코코아 만들어 볼까?' : (tab === 'choco' ? '🍫 초코 퐁듀 보글보글!' : '🧀 치즈 퐁듀 보글보글!'), { ms: 1900 });
+  }
+  function setTool(tool){
+    S.tool = tool;
+    document.querySelectorAll('#cocoa-tools .chip').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
+    const hint = LP.$('cocoa-hint');
+    if(hint) hint.textContent = tool === 'whip' ? '🧁 컵 위를 꾹 끌면 휘핑크림이 쭉쭉! 겹겹이 짜 보세요'
+      : tool === 'marsh' ? '🍬 컵 위를 톡 누를 때마다 마시멜로가 하나씩 톡톡!'
+      : '✨ 컵 위를 쓱쓱 문지르면 시나몬 가루가 사르르~';
+    try{ LP.sfx.tick(); }catch(e){}
+  }
+
+  /* =========================================================
+     캔버스 포인터
+     ========================================================= */
+  function pt(e){
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+  }
+  function onDown(e){
+    if(e.cancelable) e.preventDefault();
+    const p = pt(e);
+    if(S.tab === 'cocoa'){
+      dragging = true;
+      pointerId = e.pointerId;
+      try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+      lastMarsh = { x: p.x, y: p.y };
+      handleCocoaAt(p.x, p.y, true);
+      return;
+    }
+    // 퐁듀: 접시 위 재료 탭 → 냠냠 / 그 밖은 냄비에 찍기
+    const hit = S.board.map((id, i) => ({ id: id, i: i, sl: SLOTS[i] })).reverse().find(o => {
+      const dx = p.x - o.sl.x, dy = p.y - o.sl.y;
+      return dx * dx + dy * dy < 58 * 58;
+    });
+    if(hit){ eatDipper(hit.id); return; }
+    dipSelected();
+  }
+  function onMove(e){
+    if(!dragging || S.tab !== 'cocoa') return;
+    if(e.cancelable) e.preventDefault();
+    const p = pt(e);
+    handleCocoaAt(p.x, p.y, false);
+  }
+  function onUp(e){
+    if(!dragging) return;
+    dragging = false; pointerId = null;
+    try{ canvas.releasePointerCapture(e.pointerId); }catch(err){}
+  }
+  function handleCocoaAt(x, y, isDown){
+    if(S.tool === 'whip'){
+      const last = S.creamBlobs[S.creamBlobs.length - 1];
+      const dist = last ? Math.hypot(x - last.x, y - last.y) : 999;
+      if(isDown || dist > 26){
+        if(y > 270 && y < 620){
+          stampCream(x, y);
+          S.cinnaSpecks.push(1);
+          if(now() - lastSquirt > 90){ lastSquirt = now(); try{ LP.sfx.squirt(); }catch(e){} }
+        }
+      }
+    } else if(S.tool === 'marsh'){
+      if(!isDown) return;
+      if(lastMarsh && Math.abs(lastMarsh.x - x) < 30 && Math.abs(lastMarsh.y - y) < 30 && now() - lastMarsh.t < 250) return;
+      lastMarsh = { x: x, y: y, t: now() };
+      placeMarsh(x, y);
+    } else if(S.tool === 'cinna'){
+      const last = S._lastCinna || { x: -999, y: -999 };
+      if(isDown || Math.hypot(x - last.x, y - last.y) > 12){
+        S._lastCinna = { x: x, y: y };
+        sprinkleCinna(x, y);
+        S.cinnaSpecks.push(1);
+        if(now() - lastSprinkle > 110){ lastSprinkle = now(); try{ LP.sfx.sprinkle(); }catch(e){} }
+      }
+    }
+  }
+
+  /* =========================================================
+     초기화
+     ========================================================= */
+  function init(){
+    canvas = LP.$('kitchen-canvas');
+    if(!canvas) return;
+    ctx = canvas.getContext('2d');
+    fxEl = LP.$('kitchen-fx');
+    creamCanvas = document.createElement('canvas'); creamCanvas.width = W; creamCanvas.height = H;
+    creamCtx = creamCanvas.getContext('2d');
+    cinnaCanvas = document.createElement('canvas'); cinnaCanvas.width = W; cinnaCanvas.height = H;
+    cinnaCtx = cinnaCanvas.getContext('2d');
+    LP.loadImg(LP.ASSETS.table).then(im => { bgImg = im; }).catch(() => {});
+
+    document.querySelectorAll('#kitchen-tabs .tab').forEach(b => LP.tap(b, () => setTab(b.dataset.kitchenTab)));
+    document.querySelectorAll('#fondue-dippers .chip').forEach(b => LP.tap(b, () => selectDipper(b.dataset.dip)));
+    document.querySelectorAll('#cocoa-tools .chip').forEach(b => LP.tap(b, () => setTool(b.dataset.tool)));
+    LP.tap(LP.$('fondue-yum'), yumButton);
+    LP.tap(LP.$('fondue-reset'), () => resetFondue(false));
+    LP.tap(LP.$('cocoa-sip'), sipCocoa);
+    LP.tap(LP.$('cocoa-reset'), () => resetCocoa(false));
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+    canvas.addEventListener('pointerleave', onUp);
+
+    S.fondueKind = 'cheese';
+    syncFondueUI();
+  }
+
+  LP.rooms.kitchen = {
+    enter(){
+      S.active = true;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    },
+    leave(){
+      S.active = false;
+      cancelAnimationFrame(rafId);
+      dragging = false;
+    },
+    state: S,
+    debug: { setTab: setTab, setTool: setTool, selectDipper: selectDipper, dipSelected: dipSelected, eatDipper: eatDipper, yumButton: yumButton, resetFondue: resetFondue, resetCocoa: resetCocoa, sipCocoa: sipCocoa, stampCream: stampCream, placeMarsh: placeMarsh, sprinkleCinna: sprinkleCinna, finishDip: finishDip, render: render }
+  };
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

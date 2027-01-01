@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#241710">
+<title>🏔️ 루시의 몽블랑 산장 — 크리스마스 알프스 산장 놀이방</title>
+<meta name="description" content="눈 내리는 스위스 몽블랑 산장에서 노는 겨울 힐링 놀이방! 🔥 거실 크리스마스 라운지 · 🍫 퐁듀 &amp; 따뜻한 주방 · ⛷️ 스키 &amp; 설산 리프트 · 🚂 빨간 산악 기차 · 🎁 알프스 크리스마스 마켓 · 📸 몽블랑 스냅사진관.">
+<meta property="og:title" content="🏔️ 루시의 몽블랑 산장">
+<meta property="og:description" content="눈 내리는 알프스 산장의 여섯 방에서 놀아요 — 크리스마스 라운지 · 퐁듀 주방 · 설산 리프트 · 빨간 산악 기차 · 크리스마스 마켓 · 몽블랑 스냅사진관">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lucyssam2000.github.io/lucy-montblanc/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="assets/chalet-exterior.webp" as="image">
+<style>
+@font-face{font-family:'Jua';src:url('assets/Jua-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:'Pretendard';src:url('assets/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}
+</style>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<video id="snap-video" class="visually-hidden" playsinline muted></video>
+<input type="file" id="snap-file" class="visually-hidden" accept="image/*">
+<div id="print-area" aria-hidden="true"></div>
+<div id="toast" class="toast" hidden></div>
+<div id="watermark" class="watermark" aria-hidden="true"></div>
+
+<!-- ======================================================
+     저작권 3종 — 첫 방문 1회용 「사용 약속」 확인 모달
+     ====================================================== -->
+<div id="promise-modal" class="promise-modal" role="dialog" aria-modal="true" aria-labelledby="promise-title" hidden>
+  <div class="promise-card">
+    <div class="promise-heart" aria-hidden="true">🎄</div>
+    <h2 class="promise-title" id="promise-title">사용 약속</h2>
+    <div class="promise-pill free">학교·유치원·가정 무료</div>
+    <div class="promise-pill ban">유료 강의·학원·재배포 금지</div>
+    <button id="promise-ok" class="promise-btn" type="button">확인하고 시작</button>
+    <div class="promise-note">유료 강의·기관 사용은 인스타 DM 문의</div>
+    <div class="promise-copy">© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</div>
+  </div>
+</div>
+
+<!-- ======================================================
+     1. 입장 — 눈 내리는 몽블랑 산장 외관 & 리스 걸린 문
+     ====================================================== -->
+<section id="screen-entry" class="screen active" data-screen="entry">
+  <header class="room-bar">
+    <span class="brand-mini">🏔️ 루시의 몽블랑 산장</span>
+    <div class="bar-theme"><button class="theme-btn" type="button" data-theme-btn aria-label="배경 테마">☀️ 자동</button></div>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body entry-body">
+    <div class="scene">
+      <div class="scene-back" style="background-image:url('assets/chalet-exterior.webp')"></div>
+      <div class="scene-inner" id="entry-scene" data-theme="day">
+        <img class="scene-img" src="assets/chalet-exterior.webp" alt="눈이 소복이 쌓인 스위스 알프스 통나무 산장, 문에는 빨간 열매와 황금 리본을 단 커다란 크리스마스 리스, 처마와 발코니를 따라 알록달록한 전구가 걸려 있고 뒤로 눈 덮인 몽블랑 설산이 솟아 있다" draggable="false">
+        <div class="sky-weather" aria-hidden="true"></div>
+        <div class="night-lights" id="entry-lights" aria-hidden="true"></div>
+        <div class="sky-stars" data-stars="entry" aria-hidden="true"></div>
+        <div class="snowfall" id="entry-snow" aria-hidden="true"></div>
+        <div class="scene-veil entry-veil" aria-hidden="true"></div>
+        <button id="door-hotspot" class="door-hotspot" type="button" aria-label="리스가 걸린 산장 문을 톡 눌러 안으로 들어가기">
+          <span class="door-pulse">🔔 리스 · 톡</span>
+        </button>
+        <div class="entry-sign">
+          <div class="entry-kicker">❄️ 스위스 알프스 · 몽블랑</div>
+          <h1 class="entry-title">🏔️ 루시의 몽블랑 산장</h1>
+          <p class="entry-sub">눈 내리는 산장, 여섯 개의 방으로 놀러 오세요</p>
+        </div>
+        <footer class="entry-foot">
+          <button id="enter-btn" class="primary-btn enter-btn" type="button">🔔 띵동~ 하고 문 열기</button>
+        </footer>
+        <div class="copy-line entry-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     2. 산장 홀(허브) — 6개 방으로 들어가는 따뜻한 거실
+     ====================================================== -->
+<section id="screen-hub" class="screen" data-screen="hub">
+  <header class="room-bar">
+    <span class="brand-mini">🏔️ 루시의 몽블랑 산장</span>
+    <div class="bar-theme"><button class="theme-btn" type="button" data-theme-btn aria-label="배경 테마">☀️ 자동</button></div>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body hub-body">
+    <div class="scene">
+      <div class="scene-back" style="background-image:url('assets/chalet-lounge.webp')"></div>
+      <div class="scene-inner" id="hub-scene" data-theme="day">
+        <img class="scene-img" src="assets/chalet-lounge.webp" alt="통나무 벽과 들보, 벽난로의 활활 타오르는 불, 양털 담요와 빨간 타탄 블랭킷이 덮인 커다란 소파, 알록달록한 전구가 켜진 크리스마스 트리, 창밖에는 눈보라가 몰아치는 아늑한 산장 거실" draggable="false">
+        <div class="sky-weather" aria-hidden="true"></div>
+        <div class="night-lights" id="hub-lights" aria-hidden="true"></div>
+        <div class="sky-stars" data-stars="hub" aria-hidden="true"></div>
+        <div class="scene-veil hub-veil" aria-hidden="true"></div>
+        <div class="hub-head">
+          <span class="hub-hi">🔥 어서 오세요, 루시의 몽블랑 산장!</span>
+        </div>
+        <div class="hub-rooms">
+          <button class="room-card rc-lounge" data-go="lounge" type="button">
+            <span class="rc-tape" aria-hidden="true"></span>
+            <span class="rc-emoji">🔥</span>
+            <span class="rc-name">거실 크리스마스 라운지</span>
+            <span class="rc-sub">벽난로 · 트리 · 눈보라</span>
+          </button>
+          <button class="room-card rc-kitchen" data-go="kitchen" type="button">
+            <span class="rc-tape" aria-hidden="true"></span>
+            <span class="rc-emoji">🍫</span>
+            <span class="rc-name">퐁듀 &amp; 따뜻한 주방</span>
+            <span class="rc-sub">치즈·초코 퐁듀 · 핫코코아</span>
+          </button>
+          <button class="room-card rc-ski" data-go="ski" type="button">
+            <span class="rc-tape" aria-hidden="true"></span>
+            <span class="rc-emoji">⛷️</span>
+            <span class="rc-name">스키 &amp; 설산 리프트</span>
+            <span class="rc-sub">빨간 케이블카 · 쏘옥 활강</span>
+          </button>
+          <button class="room-card rc-train" data-go="train" type="button">
+            <span class="rc-tape" aria-hidden="true"></span>
+            <span class="rc-emoji">🚂</span>
+            <span class="rc-name">빨간 산악 기차</span>
+            <span class="rc-sub">창밖 설산 · 뿌우~ 기적</span>
+          </button>
+          <button class="room-card rc-market" data-go="market" type="button">
+            <span class="rc-tape" aria-hidden="true"></span>
+            <span class="rc-emoji">🎁</span>
+            <span class="rc-name">알프스 크리스마스 마켓</span>
+            <span class="rc-sub">겨울 선물 포장 · 타탄 리본</span>
+          </button>
+          <button class="room-card rc-snap" data-go="snap" type="button">
+            <span class="rc-tape" aria-hidden="true"></span>
+            <span class="rc-emoji">📸</span>
+            <span class="rc-name">몽블랑 스냅사진관</span>
+            <span class="rc-sub">알프스 배경 5종 · AI 누끼</span>
+          </button>
+        </div>
+        <div class="hub-foot">마음 가는 방을 톡 눌러 들어가 보세요 ✨</div>
+        <div class="copy-line hub-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-1. 🔥 거실 크리스마스 라운지
+     ====================================================== -->
+<section id="screen-lounge" class="screen room" data-screen="lounge">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🔥 크리스마스 라운지</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body lounge-body">
+    <div class="scene">
+      <div class="scene-back" style="background-image:url('assets/chalet-lounge.webp')"></div>
+      <div class="scene-inner" id="lounge-scene">
+        <img class="scene-img" src="assets/chalet-lounge.webp" alt="타오르는 벽난로와 눈보라 치는 창문, 양털과 타탄 블랭킷이 덮인 소파, 크리스마스 트리, 김이 모락모락 나는 코코아 머그잔이 있는 산장 거실" draggable="false">
+        <!-- 벽난로 불꽃 (캔버스) -->
+        <div class="fx-fire-glow" aria-hidden="true"></div>
+        <canvas id="lounge-fire" class="fx-fire-canvas" width="360" height="300" aria-label="벽난로 불꽃"></canvas>
+        <!-- 창밖 눈보라 -->
+        <div class="fx-blizzard" id="lounge-blizzard" aria-hidden="true"></div>
+        <!-- 머그잔 김 -->
+        <div class="fx-steam" id="lounge-steam" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button id="mug-hotspot" class="mug-hotspot" type="button" aria-label="탁자 위 따뜻한 코코아 한 모금 마시기"></button>
+        <!-- 크리스마스 트리 꾸미기 레이어 -->
+        <div class="tree-layer" id="lounge-tree" aria-label="크리스마스 트리를 톡톡 눌러 오너먼트를 달아 보세요"></div>
+        <div class="tree-glow" id="lounge-tree-glow" aria-hidden="true"></div>
+        <!-- 하단 조작 바 -->
+        <div class="lounge-bar">
+          <button class="chip lchip on" id="lounge-twinkle" type="button" aria-pressed="true">✨ 트리 반짝</button>
+          <button class="chip lchip" id="lounge-stoke" type="button">🔥 장작 톡</button>
+          <button class="chip lchip" id="lounge-sip" type="button">☕ 한 모금</button>
+        </div>
+        <div class="copy-line lounge-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-2. 🍫 퐁듀 & 따뜻한 주방
+     ====================================================== -->
+<section id="screen-kitchen" class="screen room" data-screen="kitchen">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🍫 퐁듀 &amp; 따뜻한 주방</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body kitchen-body">
+    <img class="room-bg" src="assets/room-kitchen.webp" alt="" draggable="false">
+    <div class="room-grid">
+      <div class="stage-col">
+        <div class="tabs" role="tablist" id="kitchen-tabs">
+          <button class="tab on" type="button" role="tab" data-kitchen-tab="cheese">🧀 치즈 퐁듀</button>
+          <button class="tab" type="button" role="tab" data-kitchen-tab="choco">🍫 초코 퐁듀</button>
+          <button class="tab" type="button" role="tab" data-kitchen-tab="cocoa">☕ 핫코코아</button>
+        </div>
+        <div class="stage-card" id="kitchen-stage-card">
+          <canvas id="kitchen-canvas" width="900" height="700" aria-label="따뜻한 나무 탁자 위 퐁듀 냄비와 핫코코아 만들기 무대"></canvas>
+          <div class="stage-fx" id="kitchen-fx" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="ctrl-col">
+        <!-- 퐁듀 패널 -->
+        <div class="ctrl-panel" id="fondue-panel">
+          <div class="chip-row wrap" id="fondue-dippers">
+            <button class="chip dip on" type="button" data-dip="bread"><span class="ci">🍞</span>빵</button>
+            <button class="chip dip" type="button" data-dip="strawberry"><span class="ci">🍓</span>딸기</button>
+            <button class="chip dip" type="button" data-dip="marsh"><span class="ci">🍡</span>마시멜로</button>
+            <button class="chip dip" type="button" data-dip="broccoli"><span class="ci">🥦</span>브로콜리</button>
+            <button class="chip dip" type="button" data-dip="pretzel"><span class="ci">🥨</span>프레첼</button>
+          </div>
+          <p class="ctrl-hint" id="fondue-hint">찍을 재료를 고르고 냄비를 콕- 눌러 푹 담갔다가 쏙 들어 올려요!</p>
+          <div class="btn-row">
+            <button id="fondue-yum" class="primary-btn" type="button">😋 냠냠 먹기</button>
+            <button id="fondue-reset" class="ghost-btn" type="button">🔄 새 냄비</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+        <!-- 핫코코아 패널 -->
+        <div class="ctrl-panel" id="cocoa-panel" hidden>
+          <div class="chip-row" id="cocoa-tools">
+            <button class="chip tool on" type="button" data-tool="whip"><span class="ci">🍦</span>휘핑 짜기</button>
+            <button class="chip tool" type="button" data-tool="marsh"><span class="ci">🍬</span>마시멜로</button>
+            <button class="chip tool" type="button" data-tool="cinna"><span class="ci">✨</span>시나몬</button>
+          </div>
+          <p class="ctrl-hint" id="cocoa-hint">컵 위를 손가락으로 쓱쓱! 휘핑은 꾹 끌고, 마시멜로는 톡톡, 시나몬은 사르르 뿌려져요</p>
+          <div class="btn-row">
+            <button id="cocoa-sip" class="primary-btn" type="button">☕ 한 모금</button>
+            <button id="cocoa-reset" class="ghost-btn" type="button">🔄 새 컵</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-3. ⛷️ 스키 & 설산 리프트
+     ====================================================== -->
+<section id="screen-ski" class="screen room" data-screen="ski">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">⛷️ 스키 &amp; 설산 리프트</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body ski-body">
+    <div class="scene">
+      <div class="scene-back" style="background-image:url('assets/room-ski.webp')"></div>
+      <div class="scene-inner" id="ski-scene">
+        <img class="scene-img" src="assets/room-ski.webp" alt="황금빛 햇살이 비치는 눈 덮인 몽블랑 알프스 설산과 활강 코스, 아래쪽에는 불빛이 켜진 작은 산악 마을과 소나무 숲" draggable="false">
+        <canvas id="ski-canvas" width="756" height="1344" aria-label="빨간 케이블카를 타고 몽블랑 정상에 올라 스키로 쏘옥 내려오는 무대"></canvas>
+        <div class="ski-hud"><span class="ski-status" id="ski-status">🚡 리프트: 산 아래 출발역</span></div>
+        <div class="ski-bar">
+          <button class="chip sbtn main" id="ski-ride" type="button">🚡 리프트 타기</button>
+          <button class="chip sbtn" id="ski-glide" type="button">🎿 쏘옥 내려가기</button>
+        </div>
+        <div class="copy-line ski-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-4. 🚂 빨간 산악 기차
+     ====================================================== -->
+<section id="screen-train" class="screen room" data-screen="train">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🚂 빨간 산악 기차</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body train-body">
+    <div class="scene">
+      <div class="scene-back" style="background-image:url('assets/room-train.webp')"></div>
+      <div class="scene-inner" id="train-scene">
+        <img class="scene-img" src="assets/room-train.webp" alt="붉은 벨벳 의자와 타탄 쿠션, 소나무 화환과 따뜻한 조명, 큰 창문과 쟁반 위에 김이 나는 핫코코아 머그잔이 있는 빈티지 산악 기차 객실" draggable="false">
+        <div class="train-transom-veil" aria-hidden="true"></div>
+        <canvas id="train-window" class="train-window-canvas" width="600" height="520" aria-label="기차 창밖으로 지나가는 눈 덮인 알프스 육교와 마을 풍경"></canvas>
+        <div class="fx-steam train-steam" id="train-steam" aria-hidden="true"><i></i><i></i><i></i></div>
+        <button id="train-mug" class="train-mug-hotspot" type="button" aria-label="쟁반 위 핫코코아 한 모금 마시기"></button>
+        <div class="train-bar">
+          <button class="chip tbtn main" id="train-whistle" type="button">🚂 뿌우~</button>
+          <button class="chip tbtn" id="train-night" type="button" aria-pressed="false">🌙 밤 마을</button>
+          <button class="chip tbtn" id="train-sip" type="button">☕ 홀짝</button>
+        </div>
+        <div class="copy-line train-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-5. 🎁 알프스 크리스마스 마켓
+     ====================================================== -->
+<section id="screen-market" class="screen room" data-screen="market">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🎁 크리스마스 마켓</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body market-body">
+    <img class="room-bg" src="assets/room-market.webp" alt="" draggable="false">
+    <div class="room-grid">
+      <div class="stage-col">
+        <div class="stage-card" id="market-stage-card">
+          <canvas id="market-canvas" width="900" height="700" aria-label="따뜻한 나무 탁자 위 겨울 선물 상자 포장 무대"></canvas>
+          <div class="stage-fx" id="market-fx" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="ctrl-col">
+        <div class="ctrl-panel">
+          <div class="ctrl-label">선물 고르기 <small>최대 3개까지 쏙!</small></div>
+          <div class="chip-row wrap" id="market-items">
+            <button class="chip mitem" type="button" data-item="mitten"><span class="ci">🧤</span>니트 장갑</button>
+            <button class="chip mitem" type="button" data-item="globe"><span class="ci">🔮</span>스노우볼</button>
+            <button class="chip mitem" type="button" data-item="wreath"><span class="ci">🎄</span>미니 리스</button>
+            <button class="chip mitem" type="button" data-item="choco"><span class="ci">🍫</span>초코 세트</button>
+            <button class="chip mitem" type="button" data-item="music"><span class="ci">🎵</span>오르골</button>
+          </div>
+          <div class="ctrl-label">타탄 리본 색</div>
+          <div class="chip-row" id="market-ribbon">
+            <button class="chip rchip on" type="button" data-ribbon="red">❤️ 레드</button>
+            <button class="chip rchip" type="button" data-ribbon="green">💚 그린</button>
+            <button class="chip rchip" type="button" data-ribbon="gold">💛 골드</button>
+          </div>
+          <div class="btn-row">
+            <button id="market-wrap" class="primary-btn" type="button">🎀 리본 포장!</button>
+            <button id="market-reset" class="ghost-btn" type="button">🔄 새 선물</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-6. 📸 몽블랑 스냅사진관
+     ====================================================== -->
+<section id="screen-snap" class="screen room" data-screen="snap">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">📸 몽블랑 스냅사진관</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body snap-body">
+    <img class="room-bg" src="assets/chalet-lounge.webp" alt="" draggable="false">
+    <div class="room-grid snap-grid">
+      <div class="stage-col">
+        <div class="snap-card" id="snap-card">
+          <canvas id="snap-canvas" width="900" height="1125" aria-label="알프스 몽블랑 배경 앞에서 찍는 스냅사진 미리보기"></canvas>
+          <div class="snap-flash" id="snap-flash" aria-hidden="true"></div>
+          <div class="snap-count" id="snap-count" hidden></div>
+          <div class="snap-shot-mark" id="snap-shot-mark" hidden>찰칵! 📸</div>
+        </div>
+      </div>
+      <!-- 📸 찰칵! 셔터 독 — 뷰파인더 바로 아래(스크롤하면 상단에 착 붙어 따라와요) -->
+      <div class="snap-dock" id="snap-dock">
+        <button id="snap-shoot" class="primary-btn shoot-btn" type="button">📸 찰칵!</button>
+        <button id="snap-save" class="ghost-btn" type="button" disabled>💾 저장</button>
+        <button id="snap-print" class="ghost-btn" type="button" disabled>🖨️ 인쇄</button>
+      </div>
+      <div class="ctrl-col">
+        <div class="ctrl-panel snap-panel">
+          <div class="ctrl-label">누구를 찍을까요?</div>
+          <div class="chip-row wrap" id="snap-source">
+            <button class="chip src on" type="button" data-src="avatar-lucy"><span class="ci">👧</span>루시</button>
+            <button class="chip src" type="button" data-src="cam"><span class="ci">📷</span>카메라</button>
+            <button class="chip src" type="button" data-src="upload"><span class="ci">🖼️</span>사진 올리기</button>
+          </div>
+          <div class="ctrl-label">어떤 알프스 배경으로? <small>← 옆으로 밀어 보세요 →</small></div>
+          <div class="chip-row snap-bgrow" id="snap-bg">
+            <button class="chip bgchip on" type="button" data-bg="montblanc"><span class="ci">🏔️</span>몽블랑 전망</button>
+            <button class="chip bgchip" type="button" data-bg="fireplace"><span class="ci">🎄</span>산장 벽난로</button>
+            <button class="chip bgchip" type="button" data-bg="train"><span class="ci">🚂</span>산악 기차 창가</button>
+            <button class="chip bgchip" type="button" data-bg="wreath"><span class="ci">❄️</span>산장 앞 리스</button>
+            <button class="chip bgchip" type="button" data-bg="terrace"><span class="ci">☕</span>눈꽃 카페</button>
+          </div>
+          <div class="slider-row">
+            <label for="snap-bokeh">🌫️ 배경 흐림</label>
+            <input type="range" id="snap-bokeh" min="0" max="100" value="48">
+            <output id="snap-bokeh-out">48</output>
+          </div>
+          <div class="ctrl-label">필름 감성</div>
+          <div class="chip-row" id="snap-filter">
+            <button class="chip fchip on" type="button" data-filter="morning"><span class="ci">☀️</span>알프스 아침</button>
+            <button class="chip fchip" type="button" data-filter="sunset"><span class="ci">🌇</span>노을 필름</button>
+            <button class="chip fchip" type="button" data-filter="bw"><span class="ci">🎞️</span>빈티지 흑백</button>
+            <button class="chip fchip on" type="button" id="snap-stamp-btn" aria-pressed="true">📅 MONT BLANC 2027</button>
+          </div>
+          <div class="snap-airow">
+            <button class="chip ai-chip on" type="button" id="snap-cutout" aria-pressed="true">✂️ 자동 누끼</button>
+            <button class="chip ai-chip on" type="button" id="snap-sticker" aria-pressed="true">🤍 흰 스티커 테두리</button>
+          </div>
+          <div class="ai-note" id="snap-ai-note">🔒 사진은 휴대폰 안에서만 처리돼요</div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="js/core.js"></script>
+<script src="js/lounge.js"></script>
+<script src="js/kitchen.js"></script>
+<script src="js/ski.js"></script>
+<script src="js/train.js"></script>
+<script src="js/market.js"></script>
+<script src="js/snap.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

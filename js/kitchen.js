@@ -10,8 +10,10 @@
   const EMOJI_FONT = '"Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji","Twemoji Mozilla",sans-serif';
 
   const CONTENTS = {
-    cheese: { base: '#f2b93c', light: '#ffe391', dark: '#c1841a', drip: 'rgba(246,196,70,.96)', rim: '#8a4a12' },
-    choco:  { base: '#6b361c', light: '#b06a38', dark: '#3f1c0a', drip: 'rgba(104,56,29,.96)', rim: '#2c1206' }
+    cheese: { base: '#f2b93c', light: '#ffe391', dark: '#c1841a', drip: 'rgba(246,196,70,.96)', rim: '#8a4a12',
+      coatLight: '#fff0a2', coatBase: '#fbb316', coatDeep: '#db8406', coatLine: 'rgba(110,54,2,.72)', coatShine: 'rgba(255,254,238,.95)', puddle: 'rgba(242,164,20,.92)', puddleEdge: 'rgba(110,54,2,.55)' },
+    choco:  { base: '#6b361c', light: '#b06a38', dark: '#3f1c0a', drip: 'rgba(104,56,29,.96)', rim: '#2c1206',
+      coatLight: '#c08154', coatBase: '#78401f', coatDeep: '#4a230e', coatLine: 'rgba(34,13,4,.68)', coatShine: 'rgba(255,230,200,.6)', puddle: 'rgba(92,48,22,.92)', puddleEdge: 'rgba(28,10,3,.5)' }
   };
   const DIP_DEF = [
     { id: 'bread',      emoji: '🍞', name: '빵' },
@@ -27,18 +29,19 @@
     { id: 'cookie',     emoji: '🍪', name: '쿠키' },
     { id: 'tangerine',  emoji: '🍊', name: '귤' }
   ];
-  // v1.2 퐁듀 냄비는 왼쪽으로 살짝(34%), 오른쪽에는 감성 원목 곡선 트레이(fondue-board.webp)
+  // v1.3 — 트레이를 식탁 안으로 쏙!(514→490) 두툼한 원목 테두리 안쪽에 여유있게, 음식은 더 큼직하게
   const POT_X = 305;
-  const TRAY = { x: 554, y: 66, w: 296, h: 626 };
-  const SLOT_ROWS = [128, 222, 316, 410, 504, 598];
+  const TRAY = { x: 584, y: 112, w: 232, h: 490 };
+  const SLOT_ROWS = [166, 238, 310, 382, 454, 526];
   const SLOT_COLS = [
-    [634, 729],
-    [633, 752],
-    [653, 771],
-    [658, 774],
-    [640, 759],
-    [627, 735]
+    [645, 722],
+    [647, 739],
+    [664, 754],
+    [668, 756],
+    [653, 745],
+    [643, 726]
   ];
+  const FOOD_SIZE = 66;
   const SLOTS = [];
   for(let r = 0; r < SLOT_ROWS.length; r++){
     for(let c = 0; c < SLOT_COLS[r].length; c++) SLOTS.push({ x: SLOT_COLS[r][c], y: SLOT_ROWS[r] });
@@ -72,6 +75,7 @@
   }
   function emoji(c, ch, x, y, size){
     c.save();
+    c.fillStyle = '#3a2414';
     c.font = size + 'px ' + EMOJI_FONT;
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(ch, x, y);
@@ -187,6 +191,64 @@
     if(!silent){ LP.toast('🫕 새 냄비 준비 완료!'); try{ LP.sfx.popSoft(); }catch(e){} }
   }
 
+  /* v1.3 — 치즈(초코) 코팅을 한눈에 쏙! 보이게: 아랫도리를 감싸는 두툼한 수채화 코팅 + 뚝뚝 방울 + 윤기 */
+  function drawFondueCoat(x, y, s, C, idx, alpha){
+    const w = s * 0.82;
+    const ty = y + s * 0.08;          // 코팅이 시작되는 높이 (재료 아랫도리를 넉넉히 감싸요)
+    const a = (alpha == null) ? 1 : alpha;
+    ctx.save();
+    ctx.globalAlpha = a;
+    const rnd = seeded(9000 + (idx || 0) * 37);
+    // 1) 접시 위에 살짝 번진 치즈 웅덩이
+    ctx.beginPath(); ctx.ellipse(x, y + s * 0.47, w * 0.57, s * 0.115, 0, 0, Math.PI * 2);
+    ctx.fillStyle = C.puddle; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = C.puddleEdge; ctx.stroke();
+    // 2) 재료 아랫도리를 감싸는 코팅 덩어리 (윗선은 살짝 물결~)
+    const cg = ctx.createLinearGradient(0, ty - s * 0.04, 0, y + s * 0.48);
+    cg.addColorStop(0, C.coatLight); cg.addColorStop(0.5, C.coatBase); cg.addColorStop(1, C.coatDeep);
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.46, ty + s * 0.03);
+    ctx.quadraticCurveTo(x - w * 0.24, ty - s * 0.05, x - w * 0.02, ty + s * 0.01);
+    ctx.quadraticCurveTo(x + w * 0.22, ty + s * 0.07, x + w * 0.46, ty - s * 0.01);
+    ctx.bezierCurveTo(x + w * 0.52, y + s * 0.30, x + w * 0.42, y + s * 0.41, x + w * 0.22, y + s * 0.42);
+    ctx.bezierCurveTo(x + w * 0.10, y + s * 0.43, x - w * 0.10, y + s * 0.43, x - w * 0.22, y + s * 0.42);
+    ctx.bezierCurveTo(x - w * 0.42, y + s * 0.41, x - w * 0.52, y + s * 0.30, x - w * 0.46, ty + s * 0.03);
+    ctx.closePath();
+    ctx.fillStyle = cg; ctx.fill();
+    ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.strokeStyle = C.coatLine; ctx.stroke();
+    // 3) 아래로 뚝뚝 흘러내리는 치즈 방울 2개 (등굴고 통통하게)
+    const drips = [
+      [-0.19, 0.055 + rnd() * 0.035, 0.070],
+      [0.20, 0.02 + rnd() * 0.03, 0.058]
+    ];
+    drips.forEach(([dx, len, r]) => {
+      const cx = x + dx * w, cy = y + s * 0.42, rr0 = r * s, ll = len * s;
+      const dg = ctx.createLinearGradient(0, cy, 0, cy + ll + rr0 * 2);
+      dg.addColorStop(0, C.coatBase); dg.addColorStop(1, C.coatDeep);
+      ctx.beginPath();
+      ctx.moveTo(cx - rr0, cy);
+      ctx.bezierCurveTo(cx - rr0, cy + ll * 0.7, cx - rr0 * 0.85, cy + ll + rr0, cx, cy + ll + rr0);
+      ctx.bezierCurveTo(cx + rr0 * 0.85, cy + ll + rr0, cx + rr0, cy + ll * 0.7, cx + rr0, cy);
+      ctx.closePath();
+      ctx.fillStyle = dg; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = C.coatLine; ctx.stroke();
+      ctx.fillStyle = C.coatShine;
+      ctx.beginPath(); ctx.ellipse(cx - rr0 * 0.3, cy + ll + rr0 * 0.45, rr0 * 0.24, rr0 * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    // 4) 코팅 윗선 밝은 테두리 + 윤기 반짝
+    ctx.save();
+    ctx.strokeStyle = C.coatShine; ctx.globalAlpha = 0.5 * a; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.32, ty + s * 0.03);
+    ctx.quadraticCurveTo(x - w * 0.14, ty - s * 0.015, x + w * 0.04, ty + s * 0.035);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = C.coatShine;
+    ctx.beginPath(); ctx.ellipse(x - w * 0.2, y + s * 0.22, w * 0.2, s * 0.04, -0.16, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + w * 0.24, y + s * 0.36, w * 0.06, s * 0.02, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   function drawFondue(t){
     const C = CONTENTS[S.tab === 'choco' ? 'choco' : 'cheese'];
     const cx = POT_X;
@@ -294,30 +356,29 @@
       rr(ctx, bx + 14, by + 20, bw - 28, bh - 40, 118); ctx.fillStyle = bg; ctx.fill();
     }
     ctx.restore();
-    // 트레이 위 작은 나무 팻말
+    // 트레이 위 작은 나무 팻말 (트레이 바로 위)
     ctx.save();
     ctx.font = '700 19px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const lbl = '🫕 퐁듀 접시';
     const tw = ctx.measureText(lbl).width + 26;
-    rr(ctx, bx + bw / 2 - tw / 2, 20, tw, 30, 15); ctx.fillStyle = 'rgba(44,27,15,.78)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,214,150,.45)'; ctx.lineWidth = 1.6; rr(ctx, bx + bw / 2 - tw / 2, 20, tw, 30, 15); ctx.stroke();
-    ctx.fillStyle = '#ffe9c2'; ctx.fillText(lbl, bx + bw / 2, 36);
+    const tagY = 70;
+    rr(ctx, bx + bw / 2 - tw / 2, tagY, tw, 30, 15); ctx.fillStyle = 'rgba(44,27,15,.78)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,214,150,.45)'; ctx.lineWidth = 1.6; rr(ctx, bx + bw / 2 - tw / 2, tagY, tw, 30, 15); ctx.stroke();
+    ctx.fillStyle = '#ffe9c2'; ctx.fillText(lbl, bx + bw / 2, tagY + 16);
     ctx.restore();
 
-    // 담긴 재료 그리기 (2열 × 6줄 찰떡 배치)
+    // 담긴 재료 그리기 (2열 × 6줄 — v1.3: 더 큼직하게 + 치즈 코팅이 한눈에!)
     S.board.forEach((id, i) => {
       const d = getDipper(id), sl = SLOTS[i]; if(!d || !sl) return;
       const bob = Math.sin(t / 420 + i * 1.3) * 2;
-      // 퐁듀 옷 코팅
-      ctx.fillStyle = C.drip;
-      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + 16 + bob, 25, 13, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(sl.x - 15, sl.y + 26 + bob, 5, 8.5, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(sl.x + 14, sl.y + 28 + bob, 4.6, 9.5, -0.15, 0, Math.PI * 2); ctx.fill();
-      // 재료 (v1.2 — 조금 더 큼직하게!)
-      emoji(ctx, d.emoji, sl.x, sl.y - 2 + bob, 56);
+      // 웅덩이 그림자 → 재료 → 두툼한 치즈 코팅(반을 덮고 뚝뚝 흘러내림)
+      ctx.fillStyle = 'rgba(74,34,8,.22)';
+      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + FOOD_SIZE * 0.54 + bob, FOOD_SIZE * 0.40, FOOD_SIZE * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+      emoji(ctx, d.emoji, sl.x, sl.y - 2 + bob, FOOD_SIZE);
+      drawFondueCoat(sl.x, sl.y - 2 + bob, FOOD_SIZE, C, i, 1);
       // 반짝
-      ctx.fillStyle = 'rgba(255,250,220,.85)';
-      ctx.beginPath(); ctx.arc(sl.x - 12, sl.y - 14 + bob, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,250,220,.9)';
+      ctx.beginPath(); ctx.arc(sl.x - FOOD_SIZE * 0.28, sl.y - FOOD_SIZE * 0.28 + bob, 2.6, 0, Math.PI * 2); ctx.fill();
     });
 
     /* 찍는 중 애니메이션 */
@@ -325,7 +386,7 @@
       const a = S.anim;
       const u = Math.min(1, (now() - a.start) / a.dur);
       const d = a.dipper;
-      const homeP = { x: POT_X + 300, y: 112 };
+      const homeP = { x: POT_X + 250, y: 140 };
       const potP = { x: cx, y: rimY + 4 };
       const liftP = { x: cx + 40, y: rimY - 54 };
       const slotP = { x: a.slot.x, y: a.slot.y - 4 };
@@ -352,13 +413,11 @@
       ctx.strokeStyle = 'rgba(255,235,200,.55)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(884, 22); ctx.lineTo(p.x, p.y); ctx.stroke();
       ctx.restore();
-      // 코팅
+      // 재료 → 코팅 (냄비에서 나온 재료에 치즈가 쏙 배는 중)
+      emoji(ctx, d.emoji, p.x, p.y, 60);
       if(coatA > 0){
-        ctx.save(); ctx.globalAlpha = coatA; ctx.fillStyle = C.drip;
-        ctx.beginPath(); ctx.ellipse(p.x, p.y + 15, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        drawFondueCoat(p.x, p.y, 60, C, 0, coatA);
       }
-      emoji(ctx, d.emoji, p.x, p.y, 58);
       if(u >= 1) finishDip();
     }
 
@@ -666,7 +725,7 @@
     // 퐁듀: 접시 위 재료 탭 → 냠냠 / 그 밖은 냄비에 찍기
     const hit = S.board.map((id, i) => ({ id: id, i: i, sl: SLOTS[i] })).reverse().find(o => {
       const dx = p.x - o.sl.x, dy = p.y - o.sl.y;
-      return dx * dx + dy * dy < 34 * 34;
+      return dx * dx + dy * dy < 38 * 38;
     });
     if(hit){ eatDipper(hit.id); return; }
     dipSelected();
@@ -778,7 +837,8 @@
       dragging = false;
     },
     state: S,
-    debug: { setTab: setTab, setTool: setTool, selectDipper: selectDipper, dipSelected: dipSelected, eatDipper: eatDipper, yumButton: yumButton, resetFondue: resetFondue, resetCocoa: resetCocoa, sipCocoa: sipCocoa, stampCream: stampCream, placeMarsh: placeMarsh, sprinkleCinna: sprinkleCinna, finishDip: finishDip, render: render, fitStage: fitStage }
+    debug: { setTab: setTab, setTool: setTool, selectDipper: selectDipper, dipSelected: dipSelected, eatDipper: eatDipper, yumButton: yumButton, resetFondue: resetFondue, resetCocoa: resetCocoa, sipCocoa: sipCocoa, stampCream: stampCream, placeMarsh: placeMarsh, sprinkleCinna: sprinkleCinna, finishDip: finishDip, render: render, fitStage: fitStage,
+      layout: () => ({ tray: TRAY, slots: SLOTS, food: FOOD_SIZE, potX: POT_X }) }
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

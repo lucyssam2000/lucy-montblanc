@@ -30,6 +30,24 @@
   let world = null, povSnow = [];
   let bgImg = null, extImg = null, pineSprites = [];
   let statusPhase = '';
+  // v1.3 — 폰에서는 화면을 가득 채우는(full-bleed) 수채화 숲! 어떤 비율에서도 그림이 안 왜곡되게
+  //            논리 좌표(756×1344)를 cover 방식으로 변환해 그려요.
+  const view = { scale: 1, ox: 0, oy: 0 };
+  function fitCanvas(){
+    if(!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    const cw = Math.max(1, r.width), ch = Math.max(1, r.height);
+    const dpr = Math.min(2, Math.max(1, (window.devicePixelRatio || 1) * 1.25));
+    const bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(ch * dpr));
+    if(canvas.width !== bw || canvas.height !== bh){ canvas.width = bw; canvas.height = bh; }
+    const sc = Math.max(bw / W, bh / H);
+    view.scale = sc; view.ox = (bw - W * sc) / 2; view.oy = (bh - H * sc) / 2;
+  }
+  function beginFrame(){
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+  }
 
   function seeded(seed){ let s = seed; return function(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
   function cablePt(t){
@@ -674,13 +692,16 @@
     drawOne(1);
   }
 
-  function drawWatercolorBg(cam){
-    // 수채화 설산 숲 배경(756×1344)을 시점 좌우 이동에 맞춰 살짝 밀어 그려요
-    const bs = 1.2;
+  function drawWatercolorBg(cam, u){
+    // v1.3 수채화 설산 숲 배경 — 한 장의 그림이 화면 구석까지 이음새 없이 이어져요!
+    // 활강하는 동안 아주 살짝 앞으로 다가가는(dolly) 느낌 + 좌우 시점 이동
+    const k = smooth(LP.clamp(u == null ? 0 : u, 0, 1));
+    const bs = 1.2 + 0.13 * k;
     const bw = W * bs, bh = H * bs;
     const shift = LP.clamp(-cam.yaw * 190, -68, 68);
-    const dx = (W - bw) / 2 + shift;
-    const dy = (H - bh) * 0.35;
+    const focusY = 0.38 + 0.05 * k;
+    const dx = W / 2 - bw / 2 + shift;
+    const dy = H * focusY - bh * focusY;
     ctx.drawImage(bgImg, dx, dy, bw, bh);
   }
 
@@ -773,9 +794,9 @@
     const hz = POV.horizon;
     const arrK = smooth((u - 0.86) / 0.11);
 
-    // ---- v1.2 배경: 실제 수채화 설산 숲 ----
+    // ---- v1.2~1.3 배경: 실제 수채화 설산 숲 ----
     if(bgImg){
-      drawWatercolorBg(cam);
+      drawWatercolorBg(cam, u);
     } else {
       const sky = ctx.createLinearGradient(0, 0, 0, hz + 90);
       sky.addColorStop(0, '#4f9de0'); sky.addColorStop(0.55, '#9ccdf1'); sky.addColorStop(1, '#cfe6fa');
@@ -850,9 +871,9 @@
       return;
     }
     if(S.mode === 'arrived'){
-      rideBtn.disabled = false; rideBtn.classList.remove('on'); rideBtn.textContent = '🚡 산 아래로';
+      rideBtn.disabled = false; rideBtn.classList.remove('on'); rideBtn.textContent = '🚡 리프트 타기';
       rideBtn.setAttribute('aria-pressed', 'false');
-      glideBtn.disabled = false; glideBtn.classList.add('ready'); glideBtn.textContent = '🔄 다시 내려가기';
+      glideBtn.disabled = false; glideBtn.classList.add('ready'); glideBtn.textContent = '⛷️ 활강 다시 하기';
       return;
     }
     rideBtn.disabled = false;
@@ -876,7 +897,16 @@
   function rideClick(){
     if(S.mode === 'run' || S.moving) return;
     clearTimeout(autoStartTimer);
-    if(S.mode === 'arrived'){ S.mode = 'lift'; S.t = 1; }
+    if(S.mode === 'arrived'){
+      // v1.3 — 산장에 도착한 뒤 「🚡 리프트 타기」를 누르면 산 아래 출발역에서 다시 리프트를 타고 정상으로!
+      S.mode = 'lift'; S.t = 0; S.target = 1; S.moving = true; S.finishedAt = 0;
+      S.steer = 0; S.steerTarget = 0;
+      setStatus('🚡 리프트 타는 중… 몽블랑 정상으로 올라가요!');
+      try{ LP.sfx.cable(); }catch(e){}
+      LP.host.say('ski', '리프트 출발~ 몽블랑 정상까지 슈웅! 🚡', { ms: 2000 });
+      syncBtns();
+      return;
+    }
     if(S.t >= 0.999){
       S.target = 0; S.moving = true;
       setStatus('🚡 산 아래 출발역으로 내려가는 중…');
@@ -930,7 +960,6 @@
     setStatus('🏔️ 몽블랑 산장 도착! 따뜻한 산장이 반겨 줘요 ✨');
     try{ LP.sfx.ding(); LP.sfx.whoosh(); }catch(e){}
     LP.host.cheer('ski', LP.pick(['와! 몽블랑 산장에 도착했어! 🏔️', '정말 멋진 활강이었어! 👏', '산장 불빛이 우리를 반겨! ✨']));
-    LP.toast('🏔️ 몽블랑 산장 도착! 🔄 다시 내려가기로 한 번 더!', 2400);
     syncBtns();
   }
 
@@ -973,7 +1002,8 @@
     lastNow = n;
     time += dt;
 
-    ctx.clearRect(0, 0, W, H);
+    fitCanvas();
+    beginFrame();
     if(S.mode === 'lift'){
       drawTwinkles();
       drawCable();
@@ -1050,12 +1080,16 @@
       skiScene.addEventListener('pointercancel', onSteerUp);
     }
     setStatus('🚡 리프트: 산 아래 출발역');
+    fitCanvas();
+    window.addEventListener('resize', () => { fitCanvas(); });
+    window.addEventListener('orientationchange', () => { setTimeout(fitCanvas, 120); });
     syncBtns();
   }
 
   LP.rooms.ski = {
     enter(){
       S.active = true;
+      fitCanvas();
       if(S.mode === 'run'){ // 달리던 중에 나갔다 들어오면 정상에서 다시 출발할 수 있게 정리
         S.mode = 'lift'; S.run = null; S.moving = false; S.t = 1; S.steer = 0; S.steerTarget = 0;
       }

@@ -59,6 +59,8 @@
   };
 
   let canvas, ctx, bgImg = null, fxEl, rafId = 0;
+  let paperImg = null;
+  const bowImgs = {}, bandImgs = {};
   let el = {};
   const imgs = {};
   let dragState = null, ghostEl = null;
@@ -121,7 +123,42 @@
     ctx.restore();
   }
 
-  /* ---------- 타탄 리본 띠 그리기 ---------- */
+  /* ---------- v1.3 수채화 리본 띠 · 손그림 수채화 리본 활 ---------- */
+  function drawBand(x, y, w, h, horizontal, col, R){
+    const im = bandImgs[col];
+    if(!im){ tartanBand(x, y, w, h, horizontal, R); return; }
+    ctx.save();
+    rr(ctx, x, y, w, h, 4); ctx.clip();
+    if(horizontal){
+      ctx.drawImage(im, x, y, w, h);
+    } else {
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(im, -h / 2, -w / 2, h, w);
+      ctx.restore();
+    }
+    // 띠 가장지 엣지 음영 — 상자 위에 살짝 띄워진 듯
+    const eg = horizontal ? ctx.createLinearGradient(0, y, 0, y + h) : ctx.createLinearGradient(x, 0, x + w, 0);
+    eg.addColorStop(0, 'rgba(0,0,0,.26)'); eg.addColorStop(0.12, 'rgba(0,0,0,0)'); eg.addColorStop(0.88, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,.26)');
+    ctx.fillStyle = eg; ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+  function drawBowImage(cx, cy, col, k, R){
+    const im = bowImgs[col];
+    if(!im){ drawBow(cx, cy, R, k < 1 ? 0.55 + k * 0.7 : 1.22); return; }
+    const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    if(!iw || !ih) return;
+    const sc = k < 1 ? 0.45 + k * 0.62 : 1.0;
+    const w = 268 * sc, h = w * ih / iw;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = 'rgba(8,16,10,.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+    ctx.drawImage(im, -w / 2, -h * 0.38, w, h);
+    ctx.restore();
+  }
+
+  /* ---------- 타탄 리본 띠 그리기 (fallback) ---------- */
   function tartanBand(x, y, w, h, horizontal, R){
     ctx.save();
     rr(ctx, x, y, w, h, 4); ctx.clip();
@@ -252,21 +289,31 @@
     ctx.fillStyle = '#14271d';
     rr(ctx, BOX.x + 10, BOX.y - 6, BOX.w - 20, 48, 12); ctx.fill();
 
-    // 상자 본체 (딥 파인 그린 + 금 별가루)
-    const bag = ctx.createLinearGradient(BOX.x, BOX.y, BOX.x + BOX.w, BOX.y + BOX.h);
-    bag.addColorStop(0, '#3b7a58'); bag.addColorStop(0.45, '#2a5e43'); bag.addColorStop(1, '#173d2b');
-    rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18); ctx.fillStyle = bag; ctx.fill();
-    ctx.save(); rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18); ctx.clip();
-    ctx.fillStyle = 'rgba(242,193,78,.16)';
-    ctx.fillRect(BOX.x, BOX.y + 10, BOX.w, 4); ctx.fillRect(BOX.x, BOX.y + BOX.h - 14, BOX.w, 4);
-    const rnd = seeded(1212);
-    for(let i = 0; i < 54; i++){
-      ctx.fillStyle = 'rgba(255,226,150,' + (0.10 + rnd() * 0.18).toFixed(2) + ')';
-      const sx = BOX.x + 12 + rnd() * (BOX.w - 24), sy = BOX.y + 14 + rnd() * (BOX.h - 28);
-      ctx.beginPath(); ctx.arc(sx, sy, 1.2 + rnd() * 1.9, 0, Math.PI * 2); ctx.fill();
+    // 상자 본체 — v1.3 수채화 포장지(market-wrap-paper.webp)로 감싸요!
+    rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18);
+    if(paperImg){
+      ctx.save(); rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18); ctx.clip();
+      drawCover(ctx, paperImg, BOX.x, BOX.y, BOX.w, BOX.h);
+      const sh = ctx.createLinearGradient(BOX.x, BOX.y, BOX.x + BOX.w, BOX.y + BOX.h);
+      sh.addColorStop(0, 'rgba(255,246,206,.12)'); sh.addColorStop(0.45, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(6,20,12,.36)');
+      ctx.fillStyle = sh; ctx.fillRect(BOX.x, BOX.y, BOX.w, BOX.h);
+      ctx.restore();
+    } else {
+      const bag = ctx.createLinearGradient(BOX.x, BOX.y, BOX.x + BOX.w, BOX.y + BOX.h);
+      bag.addColorStop(0, '#3b7a58'); bag.addColorStop(0.45, '#2a5e43'); bag.addColorStop(1, '#173d2b');
+      ctx.fillStyle = bag; ctx.fill();
+      ctx.save(); rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18); ctx.clip();
+      ctx.fillStyle = 'rgba(242,193,78,.16)';
+      ctx.fillRect(BOX.x, BOX.y + 10, BOX.w, 4); ctx.fillRect(BOX.x, BOX.y + BOX.h - 14, BOX.w, 4);
+      const rnd = seeded(1212);
+      for(let i = 0; i < 54; i++){
+        ctx.fillStyle = 'rgba(255,226,150,' + (0.10 + rnd() * 0.18).toFixed(2) + ')';
+        const sx = BOX.x + 12 + rnd() * (BOX.w - 24), sy = BOX.y + 14 + rnd() * (BOX.h - 28);
+        ctx.beginPath(); ctx.arc(sx, sy, 1.2 + rnd() * 1.9, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
-    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,228,170,.38)'; rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18); ctx.stroke();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,228,170,.42)'; rr(ctx, BOX.x, BOX.y, BOX.w, BOX.h, 18); ctx.stroke();
 
     // 칸칸이 선물 담기
     if(!S.wrapped && !S.wrapAnim){
@@ -322,44 +369,58 @@
       }
     }
 
-    // 리본 띠 (세로 → 가로)
+    // 리본 띠 (세로 → 가로) — v1.3 손그림 수채화 리본 띠
     if(ribbonK > 0){
       const rv = LP.clamp(ribbonK / 0.55, 0, 1);
       const rh = LP.clamp((ribbonK - 0.45) / 0.55, 0, 1);
       ctx.save();
+      ctx.shadowColor = 'rgba(6,16,10,.4)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
       ctx.beginPath(); ctx.rect(450 - RIBBON_W / 2, BOX.y, RIBBON_W, BOX.h * rv); ctx.clip();
-      tartanBand(450 - RIBBON_W / 2, BOX.y, RIBBON_W, BOX.h, false, R);
+      drawBand(450 - RIBBON_W / 2, BOX.y, RIBBON_W, BOX.h, false, S.ribbon, R);
       ctx.restore();
       if(rh > 0){
         ctx.save();
+        ctx.shadowColor = 'rgba(6,16,10,.4)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
         ctx.beginPath(); ctx.rect(BOX.x, HRIBBON_Y, BOX.w * rh, RIBBON_W); ctx.clip();
-        tartanBand(BOX.x, HRIBBON_Y, BOX.w, RIBBON_W, true, R);
+        drawBand(BOX.x, HRIBBON_Y, BOX.w, RIBBON_W, true, S.ribbon, R);
         ctx.restore();
       }
     }
 
-    // 뚜껑
+    // 뚜껑 — v1.3 수채화 포장지
     ctx.save();
     ctx.translate(450, lidY + BOX.lidH / 2); ctx.rotate(lidTilt); ctx.translate(-450, -(lidY + BOX.lidH / 2));
-    const lg = ctx.createLinearGradient(0, lidY, 0, lidY + BOX.lidH);
-    lg.addColorStop(0, '#4a8f69'); lg.addColorStop(0.5, '#2f6b4b'); lg.addColorStop(1, '#1c4933');
     ctx.save();
     ctx.shadowColor = 'rgba(10,5,2,.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 7;
-    rr(ctx, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH, 14); ctx.fillStyle = lg; ctx.fill();
-    ctx.restore();
-    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,228,170,.4)'; rr(ctx, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH, 14); ctx.stroke();
+    rr(ctx, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH, 14);
+    if(paperImg){
+      ctx.fillStyle = '#2f6b4b'; ctx.fill();
+      ctx.restore();
+      ctx.save(); rr(ctx, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH, 14); ctx.clip();
+      drawCover(ctx, paperImg, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH);
+      const lsh = ctx.createLinearGradient(0, lidY, 0, lidY + BOX.lidH);
+      lsh.addColorStop(0, 'rgba(255,250,220,.22)'); lsh.addColorStop(0.45, 'rgba(0,0,0,0)'); lsh.addColorStop(1, 'rgba(6,20,12,.34)');
+      ctx.fillStyle = lsh; ctx.fillRect(BOX.x - 16, lidY, BOX.w + 32, BOX.lidH);
+      ctx.restore();
+    } else {
+      const lg = ctx.createLinearGradient(0, lidY, 0, lidY + BOX.lidH);
+      lg.addColorStop(0, '#4a8f69'); lg.addColorStop(0.5, '#2f6b4b'); lg.addColorStop(1, '#1c4933');
+      ctx.fillStyle = lg; ctx.fill();
+      ctx.restore();
+    }
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,228,170,.42)'; rr(ctx, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH, 14); ctx.stroke();
     if(ribbonK > 0){
       ctx.save();
       rr(ctx, BOX.x - 16, lidY, BOX.w + 32, BOX.lidH, 14); ctx.clip();
-      tartanBand(450 - RIBBON_W / 2, lidY, RIBBON_W, BOX.lidH, false, R);
+      drawBand(450 - RIBBON_W / 2, lidY, RIBBON_W, BOX.lidH, false, S.ribbon, R);
       ctx.restore();
     }
     ctx.fillStyle = 'rgba(255,255,255,.2)'; rr(ctx, BOX.x - 8, lidY + 4, BOX.w + 16, 6, 3); ctx.fill();
     ctx.restore();
 
-    // 리본 나비 매듭
+    // 리본 나비 매듭 — v1.3 손그림 수채화 리본 활
     if(bowK > 0){
-      drawBow(450, LID_CLOSED_Y + 6 - (1 - bowK) * 40, R, bowK < 1 ? 0.55 + bowK * 0.7 : 1.22);
+      drawBowImage(450, LID_CLOSED_Y + 10 - (1 - bowK) * 40, S.ribbon, bowK, R);
     }
 
     ctx.restore();
@@ -642,6 +703,11 @@
     el.col = document.querySelector('#screen-market .stage-col');
     LP.loadImg(LP.ASSETS.table).then(im => { bgImg = im; }).catch(() => {});
     ITEMS.forEach(it => { LP.loadImg(it.src).then(im => { imgs[it.id] = im; }).catch(() => {}); });
+    LP.loadImg(LP.ASSETS['market-wrap-paper']).then(im => { paperImg = im; }).catch(() => {});
+    ['red', 'green', 'gold'].forEach(c => {
+      LP.loadImg(LP.ASSETS['market-bow-' + c]).then(im => { bowImgs[c] = im; }).catch(() => {});
+      LP.loadImg(LP.ASSETS['market-band-' + c]).then(im => { bandImgs[c] = im; }).catch(() => {});
+    });
 
     document.querySelectorAll('#market-level .tab').forEach(b => LP.tap(b, () => setLevel(b.dataset.level)));
     document.querySelectorAll('#market-items .chip').forEach(ch => {

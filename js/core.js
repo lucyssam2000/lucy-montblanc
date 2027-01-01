@@ -61,6 +61,17 @@
     const el = LP.$('toast');
     if(!el) return;
     el.textContent = msg;
+    // v1.3 — 주방(퐁듀·핫코코아)에서는 빨간 CTA 버튼을 가리지 않게 조절 패널 바로 위에 띄워요
+    let bottom = '';
+    const act = document.querySelector('.screen.active');
+    if(act && act.id === 'screen-kitchen'){
+      const panel = act.querySelector('.ctrl-panel:not([hidden])');
+      if(panel){
+        const pr = panel.getBoundingClientRect();
+        bottom = Math.max(14, Math.round(window.innerHeight - pr.top + 8)) + 'px';
+      }
+    }
+    el.style.bottom = bottom;
     el.hidden = false;
     clearTimeout(toastTimer);
     requestAnimationFrame(() => el.classList.add('show'));
@@ -146,7 +157,15 @@
     'ski-pine-4': 'assets/ski-pine-4.webp',
     'ski-pine-5': 'assets/ski-pine-5.webp',
     'train-panorama': 'assets/train-panorama.webp',
-    'fondue-board': 'assets/fondue-board.webp'
+    'fondue-board': 'assets/fondue-board.webp',
+    // 🎁 v1.3 수채화 포장지 · 손그림 수채화 리본 활 · 리본 띠 (레드·그린·골드)
+    'market-wrap-paper': 'assets/market-wrap-paper.webp',
+    'market-bow-red': 'assets/market-bow-red.webp',
+    'market-bow-green': 'assets/market-bow-green.webp',
+    'market-bow-gold': 'assets/market-bow-gold.webp',
+    'market-band-red': 'assets/market-band-red.webp',
+    'market-band-green': 'assets/market-band-green.webp',
+    'market-band-gold': 'assets/market-band-gold.webp'
   };
   LP.preload = function(){
     Object.values(LP.ASSETS).forEach(src => { LP.loadImg(src).catch(() => {}); });
@@ -832,40 +851,26 @@
           host.appendChild(s);
         }
       });
-      // --- 입장 화면 거센 눈보라 (3겹 눈송이 + 바람 줄기 + 눈안개) ---
+      // --- 입장 화면 눈 펑펑 (v1.3 — 사선 바람줄 없이! 4겹 수채화 눈송이가 살랑살랑 소복소복) ---
       const snow = LP.$('entry-snow');
       if(snow && !snow.childElementCount){
         const rnd = LP.seededStars(2027);
         const layers = [
-          { n: 54, s0: 2.2, s1: 4.2, t0: 7.5, t1: 11.5, o0: .5, o1: .78, d0: 10, d1: 20, cls: 'far' },
-          { n: 46, s0: 4, s1: 6.8, t0: 4.8, t1: 7.4, o0: .72, o1: .95, d0: 18, d1: 30, cls: 'mid' },
-          { n: 22, s0: 7, s1: 12, t0: 3.1, t1: 4.8, o0: .82, o1: 1, d0: 26, d1: 40, cls: 'near' }
+          { n: 82, s0: 1.8, s1: 3.2, t0: 10, t1: 16, o0: .48, o1: .74, dm: 2.4, w0: 7, w1: 15, b0: .1, b1: .5, cls: 'far' },
+          { n: 78, s0: 3.2, s1: 5.4, t0: 6.6, t1: 10.2, o0: .68, o1: .93, dm: 4.0, w0: 12, w1: 22, b0: 0, b1: .35, cls: 'mid' },
+          { n: 56, s0: 5.4, s1: 9.4, t0: 4.4, t1: 7.0, o0: .82, o1: 1, dm: 5.4, w0: 16, w1: 28, b0: .4, b1: 1.0, cls: 'near' },
+          { n: 20, s0: 9.5, s1: 16.5, t0: 3.5, t1: 5.4, o0: .3, o1: .54, dm: 6.8, w0: 20, w1: 36, b0: 1.4, b1: 2.8, cls: 'bokeh' }
         ];
         layers.forEach(L => {
           for(let i = 0; i < L.n; i++){
             const s = document.createElement('span');
             s.className = 'snowflake ' + L.cls;
             const sz = L.s0 + rnd() * (L.s1 - L.s0);
-            const blur = L.cls === 'near' ? (0.6 + rnd() * 1.0) : (L.cls === 'far' ? (0.15 + rnd() * 0.5) : 0);
-            s.style.cssText = '--x:' + (rnd() * 100).toFixed(2) + '%;--s:' + sz.toFixed(1) + 'px;--t:' + (L.t0 + rnd() * (L.t1 - L.t0)).toFixed(2) + 's;--d:' + (-rnd() * 12).toFixed(2) + 's;--sway:' + (rnd() * 26 - 8).toFixed(0) + 'px;--drift:' + (L.d0 + rnd() * (L.d1 - L.d0)).toFixed(0) + 'vw;--o:' + (L.o0 + rnd() * (L.o1 - L.o0)).toFixed(2) + ';--blur:' + blur.toFixed(1) + 'px;';
+            const drift = (rnd() * 2 - 1) * L.dm;
+            s.style.cssText = '--x:' + (rnd() * 104 - 2).toFixed(2) + '%;--s:' + sz.toFixed(1) + 'px;--t:' + (L.t0 + rnd() * (L.t1 - L.t0)).toFixed(2) + 's;--d:' + (-rnd() * 16).toFixed(2) + 's;--sway:' + (L.w0 + rnd() * (L.w1 - L.w0)).toFixed(0) + 'px;--drift:' + drift.toFixed(1) + 'vw;--o:' + (L.o0 + rnd() * (L.o1 - L.o0)).toFixed(2) + ';--blur:' + (L.b0 + rnd() * (L.b1 - L.b0)).toFixed(1) + 'px;';
             snow.appendChild(s);
           }
         });
-        const gust = LP.$('entry-gust');
-        if(gust && !gust.childElementCount){
-          for(let i = 0; i < 32; i++){
-            const g2 = document.createElement('span');
-            g2.className = 'gust-streak';
-            g2.style.cssText = '--x:' + (rnd() * 90 - 20).toFixed(1) + '%;--y:' + (rnd() * 105 - 5).toFixed(1) + '%;--w:' + (70 + rnd() * 190).toFixed(0) + 'px;--h:' + (1.4 + rnd() * 2.6).toFixed(1) + 'px;--rot:' + (14 + rnd() * 12).toFixed(1) + 'deg;--t:' + (1.1 + rnd() * 1.9).toFixed(2) + 's;--d:' + (rnd() * 3).toFixed(2) + 's;';
-            gust.appendChild(g2);
-          }
-          for(let i = 0; i < 3; i++){
-            const m = document.createElement('span');
-            m.className = 'gust-mist m' + (i + 1);
-            m.style.cssText = '--t:' + (5.5 + i * 1.7).toFixed(1) + 's;--d:' + (i * 1.9).toFixed(1) + 's;--y:' + (16 + i * 26) + '%;';
-            gust.appendChild(m);
-          }
-        }
       }
     },
     init(){

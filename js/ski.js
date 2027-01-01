@@ -1,9 +1,9 @@
 /* =========================================================
-   ⛷️ 스키 & 설산 리프트 — ski.js  (v1.2)
-   빨간 알파인 케이블카를 타고 몽블랑 정상에 오른 뒤,
-   스키 팁이 보이는 「1인칭 3D 활강 시점」으로 약 11.5초간 쏘옥—
-   실제 수채화로 그린 설산 숲속을 좌우로 끌어 카빙하며
-   우리가 첫 현관에서 만났던 그 몽블랑 산장(chalet-exterior.webp)으로 도착!
+   ⛷️ 스키 & 설산 리프트 — ski.js  (v1.5 · 옵션 A)
+   v1.1의 「1인칭 3D 활강 시점」 그대로! 빠르고 짜릿한 쏘옥— 활강을
+   약 11.2초로 길게 늘리고, 깊고 진한 숲속 소나무로 다듬었어요.
+   스키 팁이 보이는 3D 설산 활강로를 좌우로 끌어 카빙하며
+   도착하면 첫 현관의 그 몽블랑 산장(chalet-exterior.webp)이 반겨 줘요!
    ========================================================= */
 (function(){
   'use strict';
@@ -13,14 +13,9 @@
   // 리프트 케이블 (2차 베지어) : 산 아래 출발역 → 몽블랑 정상
   const CB = { x: 118, y: 858 }, CC = { x: 250, y: 578 }, CS = { x: 392, y: 264 };
 
-  // 1인칭 활강 세계 (v1.2 — 활강 시간을 넉넉히 11.5초로!)
-  const RUN = { dur: 11500, zEnd: 200, turns: 5.0, amp: 2.45, steerAmp: 2.6, chaletZ: 204 };
-  // v1.4 — 3D 바닥(소나무·깃대·표지)을 수채화 배경(ski-bg.webp) 속 '활강로'에 정확히 얹어요!
-  //   trailFX/FY = 그림 속 활강로가 숲으로 사라지는 소실점(그림 가로·세로 비율 0~1)
-  //   depthK     = 깊이 1일 때 바닥이 소실점 아래로 내려오는 세로 비율(원근 기울기)
-  const POV = { horizon: 0.65 * H, focal: 560, camH: 1.55, trailFX: 0.475, trailFY: 0.598, depthK: 0.6458, dolly0: 1.20 };
-  // 지금 프레임의 배경 변환값(돌리 확대·초점·좌우 시프트) — 배경과 오브젝트가 같은 변환을 써요
-  const bgT = { bs: 1.20, focusY: 0.38, shift: 0, dx: 0, dy: 0, bw: W * 1.20, bh: H * 1.20 };
+  // 1인칭 활강 세계 (v1.5 — v1.1의 손맛 그대로, 활강 시간만 6.8초 → 11.2초로 길게!)
+  const RUN = { dur: 11200, zEnd: 200, turns: 5.0, amp: 2.45, steerAmp: 2.6, chaletZ: 204 };
+  const POV = { horizon: 0.355 * H, focal: 560, camH: 1.55 };
 
   const S = {
     active: false, mode: 'lift', // 'lift' | 'run' | 'arrived'
@@ -33,9 +28,9 @@
   let rafId = 0, lastNow = 0, snow = [], twinkles = [], time = 0;
   let autoStartTimer = null, steerPid = null;
   let world = null, povSnow = [];
-  let bgImg = null, extImg = null, pineSprites = [];
+  let extImg = null;
   let statusPhase = '';
-  // v1.3 — 폰에서는 화면을 가득 채우는(full-bleed) 수채화 숲! 어떤 비율에서도 그림이 안 왜곡되게
+  // v1.3 — 폰에서는 화면을 가득 채우는(full-bleed) 캔버스! 어떤 비율에서도 그림이 안 왜곡되게
   //            논리 좌표(756×1344)를 cover 방식으로 변환해 그려요.
   const view = { scale: 1, ox: 0, oy: 0 };
   function fitCanvas(){
@@ -197,26 +192,23 @@
     const rnd = seeded(424242);
     const trees = [], markers = [];
     for(let side = -1; side <= 1; side += 2){
-      let z = 2.8;
+      let z = 3.2;
       while(z < RUN.zEnd - 1.5){
-        const clearing = z > RUN.zEnd - 10; // 산장 앞은 살짝 틔워 두기
-        const v1 = 1 + Math.floor(rnd() * 5), v2 = 1 + Math.floor(rnd() * 5), v3 = 1 + Math.floor(rnd() * 5);
-        // v1.2 — 바로 옆을 슈욱 지나가는 가까운 수채화 소나무 줄기 (숲속 활강 느낌!)
-        trees.push({ x: side * (4.05 + rnd() * 1.35 + (clearing ? 1.6 : 0)), z: z, h: 0.94 + rnd() * 0.42, v: v1, flip: rnd() < 0.5 ? -1 : 1 });
-        if(rnd() < 0.7) trees.push({ x: side * (6.3 + rnd() * 2.1), z: z + 0.9 + rnd() * 1.6, h: 1.0 + rnd() * 0.45, v: v2, flip: rnd() < 0.5 ? -1 : 1 });
-        if(rnd() < 0.72) trees.push({ x: side * (9.4 + rnd() * 3.8), z: z + 0.5 + rnd() * 2.2, h: 1.08 + rnd() * 0.5, v: v3, flip: rnd() < 0.5 ? -1 : 1 });
-        if(rnd() < 0.5) trees.push({ x: side * (14.0 + rnd() * 6.5), z: z + 1.0 + rnd() * 3, h: 1.12 + rnd() * 0.5, v: 1 + Math.floor(rnd() * 5), flip: rnd() < 0.5 ? -1 : 1 });
-        z += 2.15 + rnd() * 1.75;
+        const clearing = z > RUN.zEnd - 9; // 결승선 앞은 살짝 틔워 두기
+        trees.push({ x: side * (6.9 + rnd() * 2.2 + (clearing ? 1.8 : 0)), z: z, h: 0.8 + rnd() * 0.4 });
+        trees.push({ x: side * (10.2 + rnd() * 3.8), z: z + 1.2 + rnd() * 2.2, h: 0.95 + rnd() * 0.45 });
+        if(rnd() < 0.62) trees.push({ x: side * (14.5 + rnd() * 6.5), z: z + 0.6 + rnd() * 3, h: 1.0 + rnd() * 0.5 });
+        z += 2.8 + rnd() * 2.4;
       }
-      // 산장 앞좌우로 우뚝 선 소나무
-      trees.push({ x: side * 3.85, z: RUN.zEnd - 2.2, h: 1.0, v: 3, flip: side });
-      trees.push({ x: side * 6.4, z: RUN.zEnd - 4.6, h: 1.18, v: 2, flip: -side });
+      // 결승선 좌우로 우뚝 선 소나무 두 그루씩
+      trees.push({ x: side * 4.4, z: RUN.zEnd - 1.4, h: 0.98 });
+      trees.push({ x: side * 7.2, z: RUN.zEnd - 3.4, h: 1.16 });
       // 활강로 가장자리 나무 표지기둥
-      for(let mz = 8; mz < RUN.zEnd - 8; mz += 12.5) markers.push({ x: side * (5.3 + (rnd() - 0.5) * 0.3), z: mz, kind: 'marker' });
+      for(let mz = 8; mz < RUN.zEnd - 8; mz += 11) markers.push({ x: side * (5.3 + (rnd() - 0.5) * 0.3), z: mz, kind: 'marker' });
     }
     // 슬라럼 깃대 — 지그재그 활강 길을 따라 좌우로 슈웅슈웅! (가까이서 크게 지나가요)
     const gates = [];
-    for(let gz = 9; gz < RUN.zEnd - 10; gz += 7.4){
+    for(let gz = 9; gz < RUN.zEnd - 10; gz += 5.6){
       const u = gz / RUN.zEnd;
       const cx = RUN.amp * Math.sin(u * Math.PI * 2 * RUN.turns) * 0.72;
       gates.push({ cx: cx, z: gz, half: 1.0 });
@@ -242,11 +234,8 @@
     const f = dz * cs + dx * sn;
     const r = dx * cs - dz * sn;
     if(f < 0.5) return null;
-    // v1.4 — 화면이 아니라 '그림(ski-bg.webp) 좌표'에 바로 투영 → 배경 돌리·좌우 이동과 100% 같이 움직여요
-    const fx = POV.trailFX + r * (POV.focal / W) / f;
-    const fy = POV.trailFY + ((POV.camH - wy) * POV.depthK / POV.camH) / f;
-    const s = POV.focal / f * (bgT.bs / POV.dolly0);
-    return { x: bgT.dx + fx * bgT.bw, y: bgT.dy + fy * bgT.bh, s: s, f: f, fx: fx, fy: fy };
+    const s = POV.focal / f;
+    return { x: W / 2 + r * s, y: POV.horizon + (POV.camH - wy) * s, s: s, f: f };
   }
 
   function drawRidge(seed, baseY, peakH, col, snowCol, shift){
@@ -287,59 +276,79 @@
     ctx.restore();
   }
 
-  function drawPine(px, baseY, s, hMul, variant, flip, distF){
-    const th = 3.55 * s * (hMul || 1);
-    if(th < 7) return;
-    const sp = pineSprites[(variant || 1) - 1];
-    if(sp){
-      const iw = sp.naturalWidth || sp.width, ih = sp.naturalHeight || sp.height;
-      const tw = th * iw / ih;
-      const farK = LP.clamp(1 - ((distF || 20) - 30) / 130, 0.62, 1);
-      ctx.save();
-      ctx.globalAlpha = farK;
-      ctx.translate(px, baseY);
-      if(flip < 0) ctx.scale(-1, 1);
-      // 나무 밑동 그림자
-      ctx.fillStyle = 'rgba(90,130,190,.20)';
-      ctx.beginPath(); ctx.ellipse(0, 0, tw * 0.34, Math.max(2, th * 0.03), 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(sp, -tw / 2, -th, tw, th);
-      ctx.restore();
-      return;
-    }
-    drawPineFallback(px, baseY, s, hMul);
-  }
-
-  function drawPineFallback(px, baseY, s, hMul){
+  // 숲속 소나무 — 깊고 진한 상록수 초록 + 포근한 눈모자 + 햇살 스민 따뜻한 결
+  function drawPine(px, baseY, s, hMul){
     const th = 3.3 * s * hMul, tw = th * 0.56;
     if(th < 5) return;
     ctx.save();
-    // 나무 그림자
-    ctx.fillStyle = 'rgba(70,110,170,.16)';
-    ctx.beginPath(); ctx.ellipse(px, baseY, tw * 0.42, th * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-    // 기둥
-    ctx.fillStyle = '#4a2d16';
-    ctx.fillRect(px - tw * 0.07, baseY - th * 0.2, tw * 0.14, th * 0.21);
-    // 겹겹 소나무 가지 + 눈
+    // 나무 그림자 (눈 위 옅은 파란 그늘)
+    ctx.fillStyle = 'rgba(56,96,158,.20)';
+    ctx.beginPath(); ctx.ellipse(px, baseY, tw * 0.44, th * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+    // 기둥 — 뿌리 쪽으로 짙어지는 따뜻한 나무결
+    ctx.fillStyle = '#3b2210';
+    ctx.fillRect(px - tw * 0.075, baseY - th * 0.2, tw * 0.15, th * 0.21);
+    ctx.fillStyle = 'rgba(156,100,50,.6)';
+    ctx.fillRect(px - tw * 0.055, baseY - th * 0.195, tw * 0.048, th * 0.195);
+
+    const lit = px < W * 0.56 ? 1 : -1;   // 해(오른쪽 위) 쪽에 살짝 따뜻한 빛
+    const rich = th > 30;                 // 멀리 작은 나무는 디테일은 살짝만
+    const tierCols = ['#216246', '#195039', '#1d5a40', '#134532'];
     for(let i = 0; i < 4; i++){
       const k = i / 3;
       const ty = baseY - th * (0.9 - k * 0.62);
       const ww = tw * (0.36 + k * 0.64);
       const hh = th * 0.32;
-      ctx.fillStyle = i % 2 ? '#1f4a36' : '#275c43';
+      const apexY = ty - hh * 0.55, botY = ty + hh * 0.35;
+      // 가지 몸통 — 깊은 숲속 소나무 초록
+      ctx.fillStyle = tierCols[i];
       ctx.beginPath();
-      ctx.moveTo(px, ty - hh * 0.55);
-      ctx.quadraticCurveTo(px + ww * 0.25, ty - hh * 0.05, px + ww * 0.5, ty + hh * 0.35);
-      ctx.lineTo(px - ww * 0.5, ty + hh * 0.35);
-      ctx.quadraticCurveTo(px - ww * 0.25, ty - hh * 0.05, px, ty - hh * 0.55);
+      ctx.moveTo(px, apexY);
+      ctx.quadraticCurveTo(px + ww * 0.25, ty - hh * 0.05, px + ww * 0.5, botY);
+      ctx.lineTo(px - ww * 0.5, botY);
+      ctx.quadraticCurveTo(px - ww * 0.25, ty - hh * 0.05, px, apexY);
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.93)';
+      if(rich){
+        // 아래쪽 그늘진 솔잎
+        ctx.fillStyle = 'rgba(6,28,22,.30)';
+        ctx.beginPath();
+        ctx.moveTo(px - ww * 0.47, botY);
+        ctx.lineTo(px + ww * 0.47, botY);
+        ctx.lineTo(px + ww * 0.36, ty + hh * 0.10);
+        ctx.lineTo(px - ww * 0.36, ty + hh * 0.10);
+        ctx.closePath(); ctx.fill();
+        // 해 받은 쪽 가장자리에 스미는 따뜻한 빛
+        ctx.fillStyle = 'rgba(255,206,120,.30)';
+        ctx.beginPath();
+        ctx.moveTo(px, apexY);
+        ctx.quadraticCurveTo(px + lit * ww * 0.25, ty - hh * 0.05, px + lit * ww * 0.5, botY);
+        ctx.lineTo(px + lit * ww * 0.36, botY);
+        ctx.quadraticCurveTo(px + lit * ww * 0.17, ty - hh * 0.05, px, apexY);
+        ctx.closePath(); ctx.fill();
+      }
+      // 포근한 눈모자 — 가지 위쪽만 소복하게 (진초록이 살아나요!)
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(px, ty - hh * 0.55);
-      ctx.quadraticCurveTo(px + ww * 0.2, ty - hh * 0.18, px + ww * 0.38, ty + hh * 0.08);
-      ctx.quadraticCurveTo(px + ww * 0.08, ty - hh * 0.02, px, ty + hh * 0.06);
-      ctx.quadraticCurveTo(px - ww * 0.12, ty - hh * 0.04, px - ww * 0.38, ty + hh * 0.08);
-      ctx.quadraticCurveTo(px - ww * 0.2, ty - hh * 0.18, px, ty - hh * 0.55);
+      ctx.moveTo(px, apexY);
+      ctx.quadraticCurveTo(px + ww * 0.10, ty - hh * 0.36, px + ww * 0.185, ty - hh * 0.16);
+      ctx.quadraticCurveTo(px + ww * 0.15, ty - hh * 0.05, px + ww * 0.075, ty - hh * 0.085);
+      ctx.quadraticCurveTo(px + ww * 0.035, ty - hh * 0.02, px, ty - hh * 0.03);
+      ctx.quadraticCurveTo(px - ww * 0.035, ty - hh * 0.02, px - ww * 0.075, ty - hh * 0.085);
+      ctx.quadraticCurveTo(px - ww * 0.15, ty - hh * 0.05, px - ww * 0.185, ty - hh * 0.16);
+      ctx.quadraticCurveTo(px - ww * 0.10, ty - hh * 0.36, px, apexY);
       ctx.closePath(); ctx.fill();
+      if(rich){
+        // 눈모자 아래 옅은 파란 그늘 — 하얀 눈이 초록 위에 살포시 얹힌 느낌
+        ctx.strokeStyle = 'rgba(150,188,228,.6)';
+        ctx.lineWidth = Math.max(1, ww * 0.024);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px + ww * 0.185, ty - hh * 0.16);
+        ctx.quadraticCurveTo(px + ww * 0.15, ty - hh * 0.05, px + ww * 0.075, ty - hh * 0.085);
+        ctx.quadraticCurveTo(px + ww * 0.035, ty - hh * 0.02, px, ty - hh * 0.03);
+        ctx.quadraticCurveTo(px - ww * 0.035, ty - hh * 0.02, px - ww * 0.075, ty - hh * 0.085);
+        ctx.quadraticCurveTo(px - ww * 0.15, ty - hh * 0.05, px - ww * 0.185, ty - hh * 0.16);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -383,151 +392,6 @@
     ctx.restore();
   }
 
-  function drawChalet(px, baseY, s, t, arriveGlow){
-    const w = 5.4 * s, h = 3.9 * s;
-    if(w < 8) return;
-    ctx.save();
-    ctx.translate(px, baseY);
-
-    // 따뜻한 빛망울
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const glowK = LP.clamp((s - 18) / 95, 0, 1);
-    const gg = ctx.createRadialGradient(0, -h * 0.42, w * 0.05, 0, -h * 0.42, w * 1.05);
-    gg.addColorStop(0, 'rgba(255,228,150,' + (0.18 + 0.42 * glowK + 0.25 * arriveGlow).toFixed(3) + ')');
-    gg.addColorStop(0.42, 'rgba(255,182,92,' + (0.05 + 0.24 * glowK + 0.14 * arriveGlow).toFixed(3) + ')');
-    gg.addColorStop(1, 'rgba(255,150,60,0)');
-    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, -h * 0.42, w * 1.05, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-
-    // 눈 언덕
-    ctx.fillStyle = 'rgba(255,255,255,.96)';
-    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.68, h * 0.09, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(140,180,224,.6)'; ctx.lineWidth = Math.max(1, w * 0.006);
-    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.68, h * 0.09, 0, Math.PI, Math.PI * 2); ctx.stroke();
-
-    // 통나무 몸통
-    const bw = w * 0.6, bh = h * 0.46, bx = -bw / 2, by = -bh;
-    const bg = ctx.createLinearGradient(0, by, 0, 0);
-    bg.addColorStop(0, '#a56d3c'); bg.addColorStop(0.55, '#7d4d27'); bg.addColorStop(1, '#583318');
-    rr(ctx, bx, by, bw, bh, Math.max(2, w * 0.022)); ctx.fillStyle = bg; ctx.fill();
-    ctx.strokeStyle = 'rgba(40,22,10,.42)'; ctx.lineWidth = Math.max(1, w * 0.008);
-    for(let i = 1; i < 5; i++){
-      const ly = by + bh * i / 5;
-      ctx.beginPath(); ctx.moveTo(bx + 2, ly); ctx.lineTo(bx + bw - 2, ly); ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(255,222,170,.28)'; ctx.lineWidth = Math.max(1, w * 0.009);
-    rr(ctx, bx, by, bw, bh, Math.max(2, w * 0.022)); ctx.stroke();
-
-    // 따뜻한 불빛 창문 2개
-    const winG = ctx.createLinearGradient(0, by + bh * 0.16, 0, by + bh * 0.52);
-    winG.addColorStop(0, '#fff6cc'); winG.addColorStop(0.6, '#ffcf6b'); winG.addColorStop(1, '#ff9f2e');
-    const ww = bw * 0.2, wh = bh * 0.36, wy = by + bh * 0.18;
-    [-1, 1].forEach(sx => {
-      const wx = sx * bw * 0.27 - ww / 2;
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,190,90,.9)'; ctx.shadowBlur = Math.max(3, w * 0.05);
-      rr(ctx, wx, wy, ww, wh, Math.max(1.2, w * 0.014)); ctx.fillStyle = winG; ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = '#5a2f12'; ctx.lineWidth = Math.max(1, w * 0.013);
-      rr(ctx, wx, wy, ww, wh, Math.max(1.2, w * 0.014)); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh);
-      ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2); ctx.stroke();
-    });
-
-    // 문 + 리스
-    const dw = bw * 0.18, dh = bh * 0.52, dx = -dw / 2, dy = -dh;
-    rr(ctx, dx, dy, dw, dh, dw * 0.42); ctx.fillStyle = '#5a3014'; ctx.fill();
-    ctx.strokeStyle = '#351b09'; ctx.lineWidth = Math.max(1, w * 0.011); rr(ctx, dx, dy, dw, dh, dw * 0.42); ctx.stroke();
-    ctx.fillStyle = '#2f6b3f'; ctx.beginPath(); ctx.arc(0, dy + dh * 0.36, dw * 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c0342b'; ctx.beginPath(); ctx.arc(0, dy + dh * 0.36 + dw * 0.28, dw * 0.12, 0, Math.PI * 2); ctx.fill();
-
-    // 산장 앞 작은 선물 상자들
-    if(w > 110){
-      const giftCols = [['#c0342b', '#f2c14e'], ['#2f6b4a', '#c0342b'], ['#d9a23e', '#b62f27']];
-      [[-0.44, 0.62], [-0.30, 0.5], [0.42, 0.58]].forEach(([gx, gw], i) => {
-        const gc = giftCols[i % giftCols.length];
-        const bw2 = w * 0.11 * (gw + 0.5), bh2 = bw2 * 0.72, bx2 = w * gx - bw2 / 2, by2 = -bh2;
-        rr(ctx, bx2, by2, bw2, bh2, bw2 * 0.1); ctx.fillStyle = gc[0]; ctx.fill();
-        ctx.fillStyle = gc[1]; ctx.fillRect(bx2 + bw2 * 0.42, by2, bw2 * 0.16, bh2); ctx.fillRect(bx2, by2 + bh2 * 0.4, bw2, bh2 * 0.14);
-        ctx.fillStyle = 'rgba(255,255,255,.9)'; rr(ctx, bx2 - 1, by2 - bh2 * 0.16, bw2 + 2, bh2 * 0.2, bh2 * 0.08); ctx.fill();
-      });
-    }
-
-    // 지붕 (통나무) + 눈 지붕
-    const eaveY = by + bh * 0.1, peakY = -h * 0.98, eaveX = w * 0.5;
-    ctx.fillStyle = '#4a2a11';
-    ctx.beginPath(); ctx.moveTo(-eaveX, eaveY); ctx.lineTo(0, peakY); ctx.lineTo(eaveX, eaveY);
-    ctx.lineTo(eaveX * 0.86, eaveY + bh * 0.1); ctx.lineTo(-eaveX * 0.86, eaveY + bh * 0.1); ctx.closePath(); ctx.fill();
-    const sg = ctx.createLinearGradient(0, peakY, 0, eaveY + 10);
-    sg.addColorStop(0, '#ffffff'); sg.addColorStop(0.55, '#e9f3ff'); sg.addColorStop(1, '#b9d5f0');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.moveTo(-eaveX * 1.04, eaveY + 4);
-    ctx.quadraticCurveTo(-eaveX * 0.5, eaveY - h * 0.2, 0, peakY - h * 0.015);
-    ctx.quadraticCurveTo(eaveX * 0.5, eaveY - h * 0.2, eaveX * 1.04, eaveY + 4);
-    ctx.quadraticCurveTo(eaveX * 0.62, eaveY - h * 0.05, eaveX * 0.34, eaveY - h * 0.015);
-    ctx.quadraticCurveTo(eaveX * 0.1, eaveY - h * 0.09, -eaveX * 0.14, eaveY - h * 0.025);
-    ctx.quadraticCurveTo(-eaveX * 0.5, eaveY - h * 0.09, -eaveX * 1.04, eaveY + 4);
-    ctx.closePath(); ctx.fill();
-    // 눈 지붕 테두리 — 하늘과 또렷하게 구분
-    ctx.strokeStyle = 'rgba(118,158,206,.85)'; ctx.lineWidth = Math.max(1.2, w * 0.008); ctx.stroke();
-
-    // 다락 창문
-    const aw = w * 0.075, ah = h * 0.075, ay = peakY + h * 0.28;
-    ctx.save();
-    ctx.shadowColor = 'rgba(255,190,90,.9)'; ctx.shadowBlur = Math.max(2, w * 0.035);
-    rr(ctx, -aw / 2, ay, aw, ah, aw * 0.2); ctx.fillStyle = '#ffe7a6'; ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = '#5a2f12'; ctx.lineWidth = Math.max(1, w * 0.01);
-    rr(ctx, -aw / 2, ay, aw, ah, aw * 0.2); ctx.stroke();
-
-    // 굴뚝 + 모락모락 연기
-    const chx = eaveX * 0.42, chW = w * 0.072, chTop = peakY + h * 0.2, chBot = eaveY - h * 0.03;
-    ctx.fillStyle = '#6c4526'; ctx.fillRect(chx - chW / 2, chTop, chW, chBot - chTop);
-    ctx.fillStyle = '#ffffff'; rr(ctx, chx - chW * 0.72, chTop - chW * 0.34, chW * 1.44, chW * 0.5, chW * 0.22); ctx.fill();
-    for(let i = 0; i < 4; i++){
-      const ph = ((t * 0.32 + i * 0.25) % 1);
-      ctx.fillStyle = 'rgba(255,250,240,' + (0.48 * (1 - ph)).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.arc(chx + Math.sin(ph * 5 + i) * w * 0.035 - ph * w * 0.1, chTop - ph * h * 0.34, w * 0.03 + ph * w * 0.09, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 처마 따라 알록달록 전구 줄
-    const cols = ['#ffd166', '#ff6b6b', '#7fe3a0', '#8ecbff', '#ffb0e0'];
-    for(let i = 0; i <= 10; i++){
-      const k = i / 10;
-      const lx = -eaveX * 0.92 + k * eaveX * 1.84;
-      const ly = eaveY + h * 0.055 + Math.sin(k * Math.PI) * h * 0.085;
-      const a = 0.65 + 0.35 * Math.sin(t * 3.4 + i * 1.7);
-      ctx.save();
-      ctx.globalAlpha = a; ctx.fillStyle = cols[i % cols.length];
-      ctx.shadowColor = cols[i % cols.length]; ctx.shadowBlur = Math.max(2, w * 0.03);
-      ctx.beginPath(); ctx.arc(lx, ly, Math.max(1.1, w * 0.016), 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-
-    // 「몽블랑 산장」 나무 팻말
-    const fs = Math.max(9, s * 0.43);
-    if(fs >= 9){
-      const txt = '몽블랑 산장';
-      ctx.font = '400 ' + fs.toFixed(1) + 'px Jua, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(txt).width;
-      const pw = tw + fs * 0.7, ph = fs * 1.34;
-      const py = eaveY - h * 0.085;
-      ctx.save();
-      ctx.shadowColor = 'rgba(20,10,4,.45)'; ctx.shadowBlur = Math.max(2, fs * 0.2); ctx.shadowOffsetY = Math.max(1, fs * 0.08);
-      rr(ctx, -pw / 2, py - ph / 2, pw, ph, ph * 0.26); ctx.fillStyle = '#472710'; ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = '#e8b665'; ctx.lineWidth = Math.max(1.2, fs * 0.08);
-      rr(ctx, -pw / 2, py - ph / 2, pw, ph, ph * 0.26); ctx.stroke();
-      ctx.fillStyle = '#ffe9b8';
-      ctx.fillText(txt, 0, py + fs * 0.05);
-    }
-    ctx.restore();
-  }
-
   function drawGroundFx(cam, t, dt){
     // 활강로 정돈된 눈 결 — 카메라 쪽으로 스르르 흘러오는 사다리꼴 띠
     ctx.save();
@@ -560,7 +424,7 @@
       if(wz < cam.z + 1.1) wz += 22;
       const p1 = project(px, wz, 0, cam);
       const p2 = project(px, wz + len, 0, cam);
-      if(!p1 || !p2 || p1.y > H + 40 || p1.y < POV.horizon + 60) continue;
+      if(!p1 || !p2 || p1.y > H + 40 || p2.y < POV.horizon) continue;
       const fade = LP.clamp(1 - (wz - cam.z) / 30, 0, 1);
       const alpha = a0 * fade;
       ctx.strokeStyle = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
@@ -575,7 +439,7 @@
 
     // 살랑살랑 눈발 줄기 (소실점에서 바깥으로)
     ctx.save();
-    const vx = W / 2, vy = POV.horizon + 40;
+    const vx = W / 2, vy = POV.horizon + 150;
     for(const st of povSnow){
       const ph = ((time * st.sp * 0.5 + st.off) % 1);
       const rad = 40 + Math.pow(ph, 1.7) * 820;
@@ -700,24 +564,9 @@
     drawOne(1);
   }
 
-  function updateBgT(cam, u){
-    // v1.3 수채화 설산 숲 배경 — 한 장의 그림이 화면 구석까지 이음새 없이 이어져요!
-    // 활강하는 동안 아주 살짝 앞으로 다가가는(dolly) 느낌 + 좌우 시점 이동
-    const k = smooth(LP.clamp(u == null ? 0 : u, 0, 1));
-    const bs = 1.2 + 0.13 * k;
-    const focusY = 0.38 + 0.05 * k;
-    const shift = LP.clamp(-cam.yaw * 190, -68, 68);
-    bgT.bs = bs; bgT.focusY = focusY; bgT.shift = shift;
-    bgT.bw = W * bs; bgT.bh = H * bs;
-    bgT.dx = W / 2 - bgT.bw / 2 + shift;
-    bgT.dy = H * focusY - bgT.bh * focusY;
-    // 그림 속 활강로 소실점의 화면 y = 이 장면의 지평선
-    POV.horizon = bgT.dy + POV.trailFY * bgT.bh;
-  }
-  function drawWatercolorBg(){
-    ctx.drawImage(bgImg, bgT.dx, bgT.dy, bgT.bw, bgT.bh);
-  }
-
+  /* =========================================================
+     도착 — 첫 현관의 그 몽블랑 산장(chalet-exterior.webp)이 반겨 줘요!
+     ========================================================= */
   function drawExteriorCover(zoom, alpha){
     if(!extImg) return;
     const iw = extImg.naturalWidth || extImg.width, ih = extImg.naturalHeight || extImg.height;
@@ -745,10 +594,10 @@
     ctx.restore();
   }
 
-  // 도착 — 실제 첫 현관의 몽블랑 산장(chalet-exterior.webp)이 줌인되며 따뜻하게 반겨요!
+  // 도착 — 실제 첫 현관의 몽블랑 산장이 줌인되며 따뜻하게 반겨요!
   function drawArrival(u, dt, arriveGlow){
     const arrK = smooth((u - 0.86) / 0.11);
-    const zoom = 1 + 0.42 * (1 - arrK) + 0.018 * Math.sin(time * 0.8) * arrK;
+    const zoom = 1 + 0.42 * (1 - arrK) + 0.012 * arrK * (0.5 + 0.5 * Math.sin(time * 0.8));
     drawExteriorCover(zoom, arrK);
     // 창문 따뜻한 불빛 반짝
     ctx.save();
@@ -804,51 +653,72 @@
     const camZ = RUN.zEnd * u;
     const cam = { x: cs.x, z: camZ, yaw: cs.yaw };
     const lean = LP.clamp(cs.yaw / 0.34, -1, 1);
-    const arrK = smooth((u - 0.86) / 0.11);
-
-    // ---- v1.2~1.4 배경: 실제 수채화 설산 숲 (오브젝트보다 먼저 배경 변환을 확정) ----
-    updateBgT(cam, u);
     const hz = POV.horizon;
-    if(bgImg){
-      drawWatercolorBg();
-    } else {
-      const sky = ctx.createLinearGradient(0, 0, 0, hz + 90);
-      sky.addColorStop(0, '#4f9de0'); sky.addColorStop(0.55, '#9ccdf1'); sky.addColorStop(1, '#cfe6fa');
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-      drawRidge(31415, hz + 4, 210, ['#a9c8e8', '#d3e5f8'], '#f6fcff', -cam.yaw * 130);
-      drawRidge(27182, hz + 10, 130, ['#6f97c4', '#9abbe0'], '#e9f4ff', -cam.yaw * 235);
-      const gg = ctx.createLinearGradient(0, hz, 0, H);
-      gg.addColorStop(0, '#e9f4ff'); gg.addColorStop(0.22, '#dcecfe'); gg.addColorStop(0.6, '#c8dffa'); gg.addColorStop(1, '#aec9ee');
-      ctx.fillStyle = gg; ctx.fillRect(0, hz, W, H - hz);
-    }
+
+    // ---- 하늘 ----
+    const sky = ctx.createLinearGradient(0, 0, 0, hz + 90);
+    sky.addColorStop(0, '#4f9de0'); sky.addColorStop(0.55, '#9ccdf1'); sky.addColorStop(1, '#cfe6fa');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, hz + 100);
+    // 햇살
+    const sunX = W * 0.72 - cam.yaw * 150, sunY = hz * 0.44;
+    const sg = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 320);
+    sg.addColorStop(0, 'rgba(255,251,230,.95)'); sg.addColorStop(0.24, 'rgba(255,236,170,.5)'); sg.addColorStop(1, 'rgba(255,230,160,0)');
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, hz + 40);
+    // 구름 몇 조각
+    ctx.save();
+    ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffffff';
+    [[-cam.yaw * 90 + 140, hz * 0.30, 90, 22], [-cam.yaw * 90 + 620, hz * 0.2, 120, 26], [-cam.yaw * 90 + 430, hz * 0.46, 70, 16]].forEach(([cx0, cy0, cw, ch]) => {
+      ctx.beginPath(); ctx.ellipse(cx0, cy0, cw, ch, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx0 + cw * 0.5, cy0 - ch * 0.4, cw * 0.55, ch * 0.9, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx0 - cw * 0.5, cy0 + ch * 0.1, cw * 0.45, ch * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+
+    // ---- 먼 설산 두 겹 (시점 회전에 따라 살짝 흐르는 패럴랙스) ----
+    drawRidge(31415, hz + 4, 210, ['#a9c8e8', '#d3e5f8'], '#f6fcff', -cam.yaw * 130);
+    drawRidge(27182, hz + 10, 130, ['#6f97c4', '#9abbe0'], '#e9f4ff', -cam.yaw * 235);
+
+    // ---- 눈 덮인 활강 슬로프 ----
+    const gg = ctx.createLinearGradient(0, hz, 0, H);
+    gg.addColorStop(0, '#e9f4ff'); gg.addColorStop(0.22, '#dcecfe'); gg.addColorStop(0.6, '#c8dffa'); gg.addColorStop(1, '#aec9ee');
+    ctx.fillStyle = gg; ctx.fillRect(0, hz, W, H - hz);
+    // 슬로프 가장자리 부드러운 파란 그늘
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, hz, W, H - hz); ctx.clip();
+    const sh = ctx.createLinearGradient(0, hz, 0, H);
+    sh.addColorStop(0, 'rgba(140,180,230,.0)'); sh.addColorStop(0.6, 'rgba(120,165,225,.16)'); sh.addColorStop(1, 'rgba(90,140,210,.24)');
+    ctx.fillStyle = sh; ctx.fillRect(0, hz, W, H - hz);
+    ctx.restore();
 
     drawGroundFx({ x: cam.x, z: cam.z, yaw: cam.yaw }, t, dt);
 
-    // ---- 원근감 있는 수채화 소나무 · 표지판 · 깃대 (먼 것부터) ----
+    // ---- 원근감 있는 소나무 · 표지판 · 깃대 (먼 것부터) ----
     const objs = [];
     for(const tr of world.trees){
       const p = project(tr.x, tr.z, 0, cam);
-      if(p && p.x > -340 && p.x < W + 340 && p.f > 0.7 && p.f < 140) objs.push({ f: p.f, kind: 'tree', p: p, o: tr });
+      if(p && p.x > -320 && p.x < W + 320 && p.f > 0.7 && p.f < 130) objs.push({ f: p.f, kind: 'tree', p: p, o: tr });
     }
     for(const mk of world.markers){
       const p = project(mk.x, mk.z, 0, cam);
-      if(p && p.x > -160 && p.x < W + 160 && p.f > 0.7 && p.f < 140) objs.push({ f: p.f, kind: 'marker', p: p, o: mk });
+      if(p && p.x > -160 && p.x < W + 160 && p.f > 0.7 && p.f < 130) objs.push({ f: p.f, kind: 'marker', p: p, o: mk });
     }
     for(const g of world.gates){
       for(const side of [-1, 1]){
         const p = project(g.cx + side * g.half, g.z, 0, cam);
-        if(p && p.x > -140 && p.x < W + 140 && p.f > 0.7 && p.f < 140) objs.push({ f: p.f, kind: 'gate', p: p, isLeft: side < 0 });
+        if(p && p.x > -140 && p.x < W + 140 && p.f > 0.7 && p.f < 130) objs.push({ f: p.f, kind: 'gate', p: p, isLeft: side < 0 });
       }
     }
     objs.sort((a, b) => b.f - a.f);
     for(const ob of objs){
-      if(ob.kind === 'tree') drawPine(ob.p.x, ob.p.y, ob.p.s, ob.o.h, ob.o.v, ob.o.flip, ob.f);
+      if(ob.kind === 'tree') drawPine(ob.p.x, ob.p.y, ob.p.s, ob.o.h);
       else if(ob.kind === 'marker') drawMarker(ob.p.x, ob.p.y, ob.p.s);
-      else drawGatePole(ob.p.x, ob.p.y, ob.p.s, ob.isLeft);
+      else if(ob.kind === 'gate') drawGatePole(ob.p.x, ob.p.y, ob.p.s, ob.isLeft);
     }
 
-    // ---- 스프레이 + 스키 팁 (도착하며 서서히 사라짐) ----
-    const tipK = 1 - smooth((u - 0.86) / 0.055);
+    // ---- 스프레이 + 스키 팁 (도착하며 서서히 사라지며 산장으로 크로스페이드) ----
+    const arrK = smooth((u - 0.88) / 0.10);
+    const tipK = 1 - smooth((u - 0.84) / 0.055);
     if(S.mode === 'run' && tipK > 0.05) emitSpray(lean, S.steer, dt * tipK);
     drawSpray(dt);
     if(tipK > 0.02 && S.mode === 'run'){
@@ -857,16 +727,16 @@
       ctx.restore();
     }
 
-    // ---- 도착: 우리가 첫 현관에서 만났던 그 몽블랑 산장으로! ----
+    // ---- 도착: 우리가 첫 현관에서 만났던 그 몽블랑 산장(chalet-exterior.webp)으로! ----
     if(arrK > 0.001 && extImg) drawArrival(u, dt, arriveGlow);
 
-    // 눈송이 (활강 중에도 소복소복)
-    drawRunSnow(dt, 0.55 + 0.45 * arrK);
+    // 도착 무렵 소복소복 눈송이
+    if(arrK > 0.01) drawRunSnow(dt, 0.25 + 0.75 * arrK);
 
     // 가장자리 비네트 (속도감)
     const vg = ctx.createLinearGradient(0, 0, W, 0);
-    vg.addColorStop(0, 'rgba(20,40,80,.26)'); vg.addColorStop(0.14, 'rgba(20,40,80,0)');
-    vg.addColorStop(0.86, 'rgba(20,40,80,0)'); vg.addColorStop(1, 'rgba(20,40,80,.26)');
+    vg.addColorStop(0, 'rgba(20,40,80,.28)'); vg.addColorStop(0.14, 'rgba(20,40,80,0)');
+    vg.addColorStop(0.86, 'rgba(20,40,80,0)'); vg.addColorStop(1, 'rgba(20,40,80,.28)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
@@ -1050,7 +920,7 @@
           : ph === 'chalet' ? '🏔️ 몽블랑 산장이 점점 가까워져요!'
           : ph === 'arrive' ? '✨ 산장 도착! 사알짝 멈춰요~' : '🎿 몽블랑 활강 시작! 좌우로 끌어 방향을 바꿔요');
       }
-      // 11.5초 동안 바람소리를 길게 이어 줘요
+      // 11.2초 동안 바람소리를 길게 이어 줘요
       if(now >= S.run.nextSfx && u < 0.95){
         S.run.nextSfx = now + 3300;
         try{ LP.sfx.skiRun(); }catch(e){}
@@ -1078,13 +948,7 @@
     skiScene = LP.$('ski-scene');
     initSnow();
     buildWorld();
-    LP.loadImg(LP.ASSETS['ski-bg']).then(im => { bgImg = im; }).catch(() => {});
     LP.loadImg(LP.ASSETS.exterior).then(im => { extImg = im; }).catch(() => {});
-    for(let i = 1; i <= 5; i++){
-      (function(idx){
-        LP.loadImg('assets/ski-pine-' + idx + '.webp').then(im => { pineSprites[idx - 1] = im; }).catch(() => {});
-      })(i);
-    }
     LP.tap(rideBtn, rideClick);
     LP.tap(glideBtn, glideClick);
     if(skiScene){

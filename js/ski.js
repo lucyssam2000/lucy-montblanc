@@ -15,7 +15,12 @@
 
   // 1인칭 활강 세계 (v1.2 — 활강 시간을 넉넉히 11.5초로!)
   const RUN = { dur: 11500, zEnd: 200, turns: 5.0, amp: 2.45, steerAmp: 2.6, chaletZ: 204 };
-  const POV = { horizon: 0.40 * H, focal: 560, camH: 1.55 };
+  // v1.4 — 3D 바닥(소나무·깃대·표지)을 수채화 배경(ski-bg.webp) 속 '활강로'에 정확히 얹어요!
+  //   trailFX/FY = 그림 속 활강로가 숲으로 사라지는 소실점(그림 가로·세로 비율 0~1)
+  //   depthK     = 깊이 1일 때 바닥이 소실점 아래로 내려오는 세로 비율(원근 기울기)
+  const POV = { horizon: 0.65 * H, focal: 560, camH: 1.55, trailFX: 0.475, trailFY: 0.598, depthK: 0.6458, dolly0: 1.20 };
+  // 지금 프레임의 배경 변환값(돌리 확대·초점·좌우 시프트) — 배경과 오브젝트가 같은 변환을 써요
+  const bgT = { bs: 1.20, focusY: 0.38, shift: 0, dx: 0, dy: 0, bw: W * 1.20, bh: H * 1.20 };
 
   const S = {
     active: false, mode: 'lift', // 'lift' | 'run' | 'arrived'
@@ -237,8 +242,11 @@
     const f = dz * cs + dx * sn;
     const r = dx * cs - dz * sn;
     if(f < 0.5) return null;
-    const s = POV.focal / f;
-    return { x: W / 2 + r * s, y: POV.horizon + (POV.camH - wy) * s, s: s, f: f };
+    // v1.4 — 화면이 아니라 '그림(ski-bg.webp) 좌표'에 바로 투영 → 배경 돌리·좌우 이동과 100% 같이 움직여요
+    const fx = POV.trailFX + r * (POV.focal / W) / f;
+    const fy = POV.trailFY + ((POV.camH - wy) * POV.depthK / POV.camH) / f;
+    const s = POV.focal / f * (bgT.bs / POV.dolly0);
+    return { x: bgT.dx + fx * bgT.bw, y: bgT.dy + fy * bgT.bh, s: s, f: f, fx: fx, fy: fy };
   }
 
   function drawRidge(seed, baseY, peakH, col, snowCol, shift){
@@ -552,7 +560,7 @@
       if(wz < cam.z + 1.1) wz += 22;
       const p1 = project(px, wz, 0, cam);
       const p2 = project(px, wz + len, 0, cam);
-      if(!p1 || !p2 || p1.y > H + 40 || p1.y < POV.horizon + 150) continue;
+      if(!p1 || !p2 || p1.y > H + 40 || p1.y < POV.horizon + 60) continue;
       const fade = LP.clamp(1 - (wz - cam.z) / 30, 0, 1);
       const alpha = a0 * fade;
       ctx.strokeStyle = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
@@ -567,7 +575,7 @@
 
     // 살랑살랑 눈발 줄기 (소실점에서 바깥으로)
     ctx.save();
-    const vx = W / 2, vy = POV.horizon + 150;
+    const vx = W / 2, vy = POV.horizon + 40;
     for(const st of povSnow){
       const ph = ((time * st.sp * 0.5 + st.off) % 1);
       const rad = 40 + Math.pow(ph, 1.7) * 820;
@@ -692,17 +700,22 @@
     drawOne(1);
   }
 
-  function drawWatercolorBg(cam, u){
+  function updateBgT(cam, u){
     // v1.3 수채화 설산 숲 배경 — 한 장의 그림이 화면 구석까지 이음새 없이 이어져요!
     // 활강하는 동안 아주 살짝 앞으로 다가가는(dolly) 느낌 + 좌우 시점 이동
     const k = smooth(LP.clamp(u == null ? 0 : u, 0, 1));
     const bs = 1.2 + 0.13 * k;
-    const bw = W * bs, bh = H * bs;
-    const shift = LP.clamp(-cam.yaw * 190, -68, 68);
     const focusY = 0.38 + 0.05 * k;
-    const dx = W / 2 - bw / 2 + shift;
-    const dy = H * focusY - bh * focusY;
-    ctx.drawImage(bgImg, dx, dy, bw, bh);
+    const shift = LP.clamp(-cam.yaw * 190, -68, 68);
+    bgT.bs = bs; bgT.focusY = focusY; bgT.shift = shift;
+    bgT.bw = W * bs; bgT.bh = H * bs;
+    bgT.dx = W / 2 - bgT.bw / 2 + shift;
+    bgT.dy = H * focusY - bgT.bh * focusY;
+    // 그림 속 활강로 소실점의 화면 y = 이 장면의 지평선
+    POV.horizon = bgT.dy + POV.trailFY * bgT.bh;
+  }
+  function drawWatercolorBg(){
+    ctx.drawImage(bgImg, bgT.dx, bgT.dy, bgT.bw, bgT.bh);
   }
 
   function drawExteriorCover(zoom, alpha){
@@ -791,12 +804,13 @@
     const camZ = RUN.zEnd * u;
     const cam = { x: cs.x, z: camZ, yaw: cs.yaw };
     const lean = LP.clamp(cs.yaw / 0.34, -1, 1);
-    const hz = POV.horizon;
     const arrK = smooth((u - 0.86) / 0.11);
 
-    // ---- v1.2~1.3 배경: 실제 수채화 설산 숲 ----
+    // ---- v1.2~1.4 배경: 실제 수채화 설산 숲 (오브젝트보다 먼저 배경 변환을 확정) ----
+    updateBgT(cam, u);
+    const hz = POV.horizon;
     if(bgImg){
-      drawWatercolorBg(cam, u);
+      drawWatercolorBg();
     } else {
       const sky = ctx.createLinearGradient(0, 0, 0, hz + 90);
       sky.addColorStop(0, '#4f9de0'); sky.addColorStop(0.55, '#9ccdf1'); sky.addColorStop(1, '#cfe6fa');

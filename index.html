@@ -17,7 +17,7 @@
 @font-face{font-family:'Jua';src:url('assets/Jua-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap;}
 @font-face{font-family:'Pretendard';src:url('assets/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}
 </style>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=1.1">
 </head>
 <body>
 <video id="snap-video" class="visually-hidden" playsinline muted></video>
@@ -212,6 +212,13 @@
             <button class="chip dip" type="button" data-dip="marsh"><span class="ci">🍡</span>마시멜로</button>
             <button class="chip dip" type="button" data-dip="broccoli"><span class="ci">🥦</span>브로콜리</button>
             <button class="chip dip" type="button" data-dip="pretzel"><span class="ci">🥨</span>프레첼</button>
+            <button class="chip dip" type="button" data-dip="banana"><span class="ci">🍌</span>바나나</button>
+            <button class="chip dip" type="button" data-dip="biscuit"><span class="ci">🧇</span>비스킷</button>
+            <button class="chip dip" type="button" data-dip="sausage"><span class="ci">🌭</span>소시지</button>
+            <button class="chip dip" type="button" data-dip="potato"><span class="ci">🥔</span>감자</button>
+            <button class="chip dip" type="button" data-dip="grape"><span class="ci">🍇</span>포도</button>
+            <button class="chip dip" type="button" data-dip="cookie"><span class="ci">🍪</span>쿠키</button>
+            <button class="chip dip" type="button" data-dip="tangerine"><span class="ci">🍊</span>귤</button>
           </div>
           <p class="ctrl-hint" id="fondue-hint">찍을 재료를 고르고 냄비를 콕- 눌러 푹 담갔다가 쏙 들어 올려요!</p>
           <div class="btn-row">
@@ -227,7 +234,7 @@
             <button class="chip tool" type="button" data-tool="marsh"><span class="ci">🍬</span>마시멜로</button>
             <button class="chip tool" type="button" data-tool="cinna"><span class="ci">✨</span>시나몬</button>
           </div>
-          <p class="ctrl-hint" id="cocoa-hint">컵 위를 손가락으로 쓱쓱! 휘핑은 꾹 끌고, 마시멜로는 톡톡, 시나몬은 사르르 뿌려져요</p>
+          <p class="ctrl-hint" id="cocoa-hint">컵 위를 손가락으로 쓱쓱! 휘핑은 위로 높이높이, 마시멜로는 톡톡, 시나몬은 사르르 뿌려져요</p>
           <div class="btn-row">
             <button id="cocoa-sip" class="primary-btn" type="button">☕ 한 모금</button>
             <button id="cocoa-reset" class="ghost-btn" type="button">🔄 새 컵</button>
@@ -254,10 +261,13 @@
       <div class="scene-inner" id="ski-scene">
         <img class="scene-img" src="assets/room-ski.webp" alt="황금빛 햇살이 비치는 눈 덮인 몽블랑 알프스 설산과 활강 코스, 아래쪽에는 불빛이 켜진 작은 산악 마을과 소나무 숲" draggable="false">
         <canvas id="ski-canvas" width="756" height="1344" aria-label="빨간 케이블카를 타고 몽블랑 정상에 올라 스키로 쏘옥 내려오는 무대"></canvas>
-        <div class="ski-hud"><span class="ski-status" id="ski-status">🚡 리프트: 산 아래 출발역</span></div>
+        <div class="ski-hud">
+          <span class="ski-status" id="ski-status">🚡 리프트: 산 아래 출발역</span>
+          <span class="ski-steer" id="ski-steer" hidden>👈 좌우로 끌어 방향을 바꿔요 👉</span>
+        </div>
         <div class="ski-bar">
           <button class="chip sbtn main" id="ski-ride" type="button">🚡 리프트 타기</button>
-          <button class="chip sbtn" id="ski-glide" type="button">🎿 쏘옥 내려가기</button>
+          <button class="chip sbtn" id="ski-glide" type="button">🎿 활강 시작!</button>
         </div>
         <div class="copy-line ski-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
       </div>
@@ -308,19 +318,29 @@
     <div class="room-grid">
       <div class="stage-col">
         <div class="stage-card" id="market-stage-card">
-          <canvas id="market-canvas" width="900" height="700" aria-label="따뜻한 나무 탁자 위 겨울 선물 상자 포장 무대"></canvas>
+          <canvas id="market-canvas" width="900" height="700" aria-label="따뜻한 나무 탁자 위 깊은 초록 선물 상자에 크리스마스 선물을 칸칸이 쏙 담고 타탄 리본으로 포장하는 무대"></canvas>
           <div class="stage-fx" id="market-fx" aria-hidden="true"></div>
         </div>
       </div>
       <div class="ctrl-col">
-        <div class="ctrl-panel">
-          <div class="ctrl-label">선물 고르기 <small>최대 3개까지 쏙!</small></div>
-          <div class="chip-row wrap" id="market-items">
-            <button class="chip mitem" type="button" data-item="mitten"><span class="ci">🧤</span>니트 장갑</button>
-            <button class="chip mitem" type="button" data-item="globe"><span class="ci">🔮</span>스노우볼</button>
-            <button class="chip mitem" type="button" data-item="wreath"><span class="ci">🎄</span>미니 리스</button>
-            <button class="chip mitem" type="button" data-item="choco"><span class="ci">🍫</span>초코 세트</button>
-            <button class="chip mitem" type="button" data-item="music"><span class="ci">🎵</span>오르골</button>
+        <div class="ctrl-panel" id="market-panel">
+          <div class="tabs market-level" id="market-level" role="tablist" aria-label="선물 상자 칸 수">
+            <button class="tab" type="button" role="tab" data-level="2">2×2</button>
+            <button class="tab on" type="button" role="tab" data-level="3">3×3</button>
+            <button class="tab" type="button" role="tab" data-level="4">4×4</button>
+          </div>
+          <div class="ctrl-label">선물 고르기 <small>고르고 → 칸을 톡! 담은 칸을 다시 누르면 쏙 빠져요</small></div>
+          <div class="chip-row wrap market-items" id="market-items">
+            <button class="chip mitem" type="button" data-item="ginger"><img class="ci-img" src="assets/shop-ginger.webp" alt="">진저브레드 맨</button>
+            <button class="chip mitem" type="button" data-item="ornament"><img class="ci-img" src="assets/shop-ornament.webp" alt="">빨간 오너먼트</button>
+            <button class="chip mitem" type="button" data-item="bell"><img class="ci-img" src="assets/shop-bell.webp" alt="">골드 벨</button>
+            <button class="chip mitem" type="button" data-item="candy"><img class="ci-img" src="assets/shop-candy.webp" alt="">캔디케인</button>
+            <button class="chip mitem" type="button" data-item="globe"><img class="ci-img" src="assets/shop-globe.webp" alt="">스노우볼</button>
+            <button class="chip mitem" type="button" data-item="wreath"><img class="ci-img" src="assets/shop-wreath.webp" alt="">미니 리스</button>
+            <button class="chip mitem" type="button" data-item="stocking"><img class="ci-img" src="assets/shop-stocking.webp" alt="">산타 양말</button>
+            <button class="chip mitem" type="button" data-item="cookie"><img class="ci-img" src="assets/shop-cookie.webp" alt="">눈꽃 쿠키</button>
+            <button class="chip mitem" type="button" data-item="chocotree"><img class="ci-img" src="assets/shop-chocotree.webp" alt="">초코 트리</button>
+            <button class="chip mitem" type="button" data-item="mitten"><img class="ci-img" src="assets/shop-mitten.webp" alt="">니트 장갑</button>
           </div>
           <div class="ctrl-label">타탄 리본 색</div>
           <div class="chip-row" id="market-ribbon">
@@ -405,13 +425,13 @@
   </div>
 </section>
 
-<script src="js/core.js"></script>
-<script src="js/lounge.js"></script>
-<script src="js/kitchen.js"></script>
-<script src="js/ski.js"></script>
-<script src="js/train.js"></script>
-<script src="js/market.js"></script>
-<script src="js/snap.js"></script>
-<script src="js/main.js"></script>
+<script src="js/core.js?v=1.1"></script>
+<script src="js/lounge.js?v=1.1"></script>
+<script src="js/kitchen.js?v=1.1"></script>
+<script src="js/ski.js?v=1.1"></script>
+<script src="js/train.js?v=1.1"></script>
+<script src="js/market.js?v=1.1"></script>
+<script src="js/snap.js?v=1.1"></script>
+<script src="js/main.js?v=1.1"></script>
 </body>
 </html>

@@ -1,16 +1,18 @@
 /* =========================================================
-   🔥 거실 크리스마스 라운지 — lounge.js
+   🔥 거실 크리스마스 라운지 — lounge.js  (v1.1)
    활활 타오르는 벽난로 불꽃(canvas) · 창밖 눈보라 · 김 모락모락 머그잔
-   · 크리스마스 트리 오너먼트 달기 + 반짝임 토글
+   · 크리스마스 트리: 트리 전체 삼각형 실루엣에 고르게 퍼진 반짝 전구
+     + 톡 누르면 수채화 오너먼트가 달랑 (기본은 깔끔한 자연 트리)
+   · 🔥 장작 톡: 수채화 장작이 벽난로 속으로 휙— 날아가 불이 활활!
    ========================================================= */
 (function(){
   'use strict';
   const LP = window.LP;
 
   const S = {
-    active: false, twinkle: true, ornaments: 0, stoked: 0
+    active: false, twinkle: true, ornaments: 0, stoked: 0, logBusy: false
   };
-  let scene, fireCanvas, fctx, treeLayer, treeGlow, steamEl, fxLayer;
+  let scene, fireCanvas, fctx, treeLayer, treeGlow, steamEl, fxLayer, fireGlowEl;
   let rafId = 0, built = false;
 
   /* ---------- 벽난로 불꽃 ---------- */
@@ -56,7 +58,7 @@
         const sway = Math.sin(tsec * (L.sp + i * 0.3) + i * 2.1) * (FW * 0.035);
         const baseH = FH * (L.hMin + (L.hMax - L.hMin) * (0.5 + 0.5 * Math.sin(tsec * (L.sp + i * 0.5) + i * 1.3)));
         const h = baseH * (1 + boost * 0.35);
-        const baseW = FW * L.w * (0.75 + 0.35 * Math.sin(tsec * 2 + i));
+        const baseW = FW * L.w * (0.75 + 0.35 * Math.sin(tsec * 2 + i)) * (1 + boost * 0.18);
         const bx = cx, by = FH * 0.9;
         const tipX = cx + sway, tipY = by - h;
         const grd = fctx.createLinearGradient(0, by, 0, tipY);
@@ -91,7 +93,7 @@
   function loop(now){
     if(!S.active) return;
     drawFire(now);
-    if(boost > 0) boost = Math.max(0, boost - 0.012);
+    if(boost > 0) boost = Math.max(0, boost - 0.011);
     rafId = requestAnimationFrame(loop);
   }
 
@@ -109,22 +111,43 @@
     }
   }
 
-  /* ---------- 크리스마스 트리 ---------- */
-  const ORN_POOL = ['🔴','🟡','🔵','⭐','🎀','🔔','🟢','❄️','🍭','❤️'];
-  function crownPoint(rnd){
-    // 트리 왕관 안쪽(가운데가 넓고 위는 좁은 삼각형)에 오너먼트 위치
-    const y = 16 + rnd() * 70;             // 16~86%
-    const half = 8 + (y - 16) / 70 * 24;   // 위는 좁게 아래는 넓게
-    const x = 41 + (rnd() * 2 - 1) * half;
-    return { x: LP.clamp(x, 18, 64), y: y };
+  /* ---------- 크리스마스 트리 ----------
+     tree-layer 좌표(%): 그림 속 트리 실루엣을 재서 [y, 중심x, 반너비] 표로 */
+  const TREE_ROWS = [
+    [9, 64, 1], [12, 64, 10], [16, 64.5, 16], [20, 65, 22], [26, 64, 26.5], [30, 63, 29],
+    [36, 62.5, 32], [40, 62, 34], [46, 61, 36.2], [50, 60, 38], [56, 59, 40], [60, 57.5, 41],
+    [66, 57, 42.3], [70, 55.5, 43.5], [76, 54.5, 44.6], [80, 53.5, 45.5], [84, 53, 46]
+  ];
+  function treeAt(y){
+    const T = TREE_ROWS;
+    if(y <= T[0][0]) return { cx: T[0][1], half: T[0][2] };
+    for(let i = 1; i < T.length; i++){
+      if(y <= T[i][0]){
+        const a = T[i - 1], b = T[i];
+        const k = (y - a[0]) / (b[0] - a[0]);
+        return { cx: a[1] + (b[1] - a[1]) * k, half: a[2] + (b[2] - a[2]) * k };
+      }
+    }
+    const L = T[T.length - 1];
+    return { cx: L[1], half: L[2] };
   }
-  function addOrnament(x, y, fresh, emoji){
+  const ORN_SPRITES = [
+    'assets/orn-red-ball.webp', 'assets/orn-gold-ball.webp', 'assets/orn-snow-ball.webp',
+    'assets/orn-bow.webp', 'assets/orn-star.webp', 'assets/orn-bell.webp',
+    'assets/orn-candy-drop.webp', 'assets/orn-pinecone.webp'
+  ];
+
+  function addOrnament(x, y, fresh){
     if(!treeLayer) return;
     const el = document.createElement('span');
     el.className = 'orn' + (fresh ? ' fresh' : '');
-    el.textContent = emoji || LP.pick(ORN_POOL);
+    const img = document.createElement('img');
+    img.src = LP.pick(ORN_SPRITES);
+    img.alt = ''; img.draggable = false;
+    el.appendChild(img);
     el.style.setProperty('--x', x.toFixed(1) + '%');
     el.style.setProperty('--y', y.toFixed(1) + '%');
+    el.style.setProperty('--rot', LP.rand(-16, 16).toFixed(0) + 'deg');
     treeLayer.appendChild(el);
     S.ornaments++;
   }
@@ -132,33 +155,44 @@
     if(built) return; built = true;
     treeLayer = LP.$('lounge-tree');
     treeGlow = LP.$('lounge-tree-glow');
-    if(treeLayer){
-      const rnd = LP.seededStars(9090);
-      for(let i = 0; i < 7; i++){ const p = crownPoint(rnd); addOrnament(p.x, p.y, false); }
-    }
+    // 기본: 깔끔한 자연 트리 (그림 속 트리 그대로 · 평면 이모지 오너먼트 없음)
     if(treeGlow){
       const rnd = LP.seededStars(5555);
-      for(let i = 0; i < 30; i++){
-        const p = crownPoint(rnd);
-        const s = document.createElement('span');
-        s.className = 'tree-twinkle c' + ((i % 4) + 1);
-        const sz = 8 + rnd() * 7;
-        s.style.cssText = '--x:' + p.x.toFixed(1) + '%;--y:' + p.y.toFixed(1) + '%;--s:' + sz.toFixed(1) + ';--t:' + (1.8 + rnd() * 1.8).toFixed(2) + 's;--d:' + (rnd() * 3).toFixed(2) + 's;';
-        treeGlow.appendChild(s);
-      }
+      // 12줄에 걸쳐 트리 삼각형 실루엣 전체(왼쪽·가운데·오른쪽)에 반짝 전구를 고르게 분산
+      const lightRows = [13, 19, 25, 31, 37, 43, 49, 55, 61, 67, 73, 79];
+      let ci = 0;
+      lightRows.forEach((ry, ri) => {
+        const sil = treeAt(ry);
+        const avail = Math.max(4, sil.half * 0.86);
+        const n = LP.clamp(Math.round(avail / 8.6), 2, 4);
+        for(let i = 0; i < n; i++){
+          const u = (i + 0.5) / n; // 0..1 균등
+          const jx = (rnd() - 0.5) * (2 * avail / n) * 0.28;
+          const x = LP.clamp(sil.cx - avail + u * 2 * avail + jx, sil.cx - avail, sil.cx + avail);
+          const y = ry + (rnd() - 0.5) * 3.4;
+          const s = document.createElement('span');
+          s.className = 'tree-twinkle c' + ((ci++ % 4) + 1);
+          const sz = 7 + rnd() * 6;
+          s.style.cssText = '--x:' + x.toFixed(1) + '%;--y:' + y.toFixed(1) + '%;--s:' + sz.toFixed(1) + ';--t:' + (1.8 + rnd() * 1.8).toFixed(2) + 's;--d:' + (rnd() * 3).toFixed(2) + 's;';
+          s.dataset.row = String(ri);
+          treeGlow.appendChild(s);
+        }
+      });
     }
   }
   function tapTree(e){
     if(!treeLayer) return;
-    const r = treeLayer.getBoundingClientRect();
-    let px = (e.clientX - r.left) / r.width * 100;
-    let py = (e.clientY - r.top) / r.height * 100;
-    px = LP.clamp(px, 18, 64);
-    py = LP.clamp(py, 14, 88);
     if(S.ornaments >= 30){
       LP.toast('트리가 오너먼트로 가득 찼어! ✨');
       return;
     }
+    const r = treeLayer.getBoundingClientRect();
+    let px = (e.clientX - r.left) / r.width * 100;
+    let py = LP.clamp((e.clientY - r.top) / r.height * 100, 13, 82);
+    // 트리 실루엣 안쪽으로 부드럽게 스냅
+    const sil = treeAt(py);
+    const inside = sil.half * 0.84;
+    px = LP.clamp(px, sil.cx - inside, sil.cx + inside);
     addOrnament(px, py, true);
     try{ LP.sfx.ornament(); }catch(err){}
     if(S.ornaments % 4 === 0) LP.host.cheer('lounge', '와, 트리가 점점 예뻐져! ✨');
@@ -172,26 +206,81 @@
   }
 
   /* ---------- 벽난로 장작 톡 ---------- */
-  function stoke(){
-    boost = 1;
-    S.stoked++;
-    try{ LP.sfx.knock(); LP.sfx.popSoft(); LP.sound.crackle(); LP.sound.crackle(); }catch(e){}
-    // 불씨 톡톡 튀기기 (시각)
-    if(scene){
-      for(let i = 0; i < 7; i++){
-        const s = document.createElement('span');
-        s.className = 'ember-pop';
-        s.textContent = LP.pick(['🔥','✨','🟠','🟡']);
-        s.style.left = (43 + Math.random() * 11).toFixed(1) + '%';
-        s.style.top = (54 + Math.random() * 4).toFixed(1) + '%';
-        s.style.setProperty('--dx', LP.rand(-26, 26).toFixed(0) + 'px');
-        s.style.setProperty('--dy', LP.rand(-70, -30).toFixed(0) + 'px');
-        s.style.animationDelay = (Math.random() * 0.18).toFixed(2) + 's';
-        scene.appendChild(s);
-        setTimeout(() => s.remove(), 1300);
-      }
+  let logSeq = 0;
+  function logSVG(){
+    const id = 'lg' + (++logSeq);
+    return '<svg viewBox="0 0 120 64" role="img" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="' + id + 'b" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#b97c42"/><stop offset=".45" stop-color="#8d5729"/><stop offset="1" stop-color="#4c2a11"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="' + id + 'e" cx=".42" cy=".38" r=".72">' +
+          '<stop offset="0" stop-color="#f7dfb2"/><stop offset=".55" stop-color="#dcaa6c"/><stop offset="1" stop-color="#96622f"/>' +
+        '</radialGradient>' +
+      '</defs>' +
+      '<rect x="14" y="16" width="80" height="36" rx="17" fill="url(#' + id + 'b)"/>' +
+      '<path d="M25 26 q18 -7 38 -3" stroke="#e3b079" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>' +
+      '<path d="M28 41 q22 6 52 0" stroke="#3d2110" stroke-width="3" fill="none" stroke-linecap="round" opacity=".45"/>' +
+      '<path d="M41 19 q4 15 1 29" stroke="#5d3617" stroke-width="2.4" fill="none" opacity=".55"/>' +
+      '<ellipse cx="94" cy="34" rx="15" ry="18" fill="url(#' + id + 'e)" stroke="#6a411e" stroke-width="2.6"/>' +
+      '<ellipse cx="94" cy="34" rx="10" ry="12" fill="none" stroke="#a9743e" stroke-width="2" opacity=".85"/>' +
+      '<ellipse cx="94" cy="34" rx="5" ry="6" fill="none" stroke="#a9743e" stroke-width="2" opacity=".7"/>' +
+      '<path d="M20 17 q18 -6 40 -5 q16 1 32 2" stroke="#ffffff" stroke-width="4.5" fill="none" stroke-linecap="round" opacity=".9"/>' +
+      '<circle cx="34" cy="13" r="3" fill="#fff" opacity=".85"/><circle cx="59" cy="11" r="2.4" fill="#fff" opacity=".75"/>' +
+    '</svg>';
+  }
+  function spawnLog(){
+    if(!scene) return;
+    const el = document.createElement('div');
+    el.className = 'toss-log';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = logSVG();
+    el.style.setProperty('--x0', '51%'); el.style.setProperty('--y0', '83%');
+    el.style.setProperty('--xm', '31%'); el.style.setProperty('--ym', '64%');
+    el.style.setProperty('--x1', '48.4%'); el.style.setProperty('--y1', '55.2%');
+    scene.appendChild(el);
+    const kill = () => { if(el.parentNode) el.parentNode.removeChild(el); };
+    el.addEventListener('animationend', kill);
+    setTimeout(kill, 1400);
+  }
+  function sparkBurst(){
+    if(!scene) return;
+    const cols = ['rgba(255,214,120,.95)', 'rgba(255,150,50,.95)', 'rgba(255,240,190,.95)', 'rgba(255,110,40,.9)'];
+    for(let i = 0; i < 14; i++){
+      const s = document.createElement('span');
+      s.className = 'ember-pop ember-dot';
+      s.style.left = LP.rand(42, 55).toFixed(1) + '%';
+      s.style.top = LP.rand(50, 56.5).toFixed(1) + '%';
+      s.style.setProperty('--dx', LP.rand(-46, 46).toFixed(0) + 'px');
+      s.style.setProperty('--dy', LP.rand(-98, -34).toFixed(0) + 'px');
+      s.style.setProperty('--s', LP.rand(5, 11).toFixed(1));
+      s.style.setProperty('--c', LP.pick(cols));
+      s.style.animationDelay = (Math.random() * 0.16).toFixed(2) + 's';
+      scene.appendChild(s);
+      setTimeout(() => { if(s.parentNode) s.parentNode.removeChild(s); }, 1300);
     }
-    if(S.stoked % 3 === 1) LP.host.cheer('lounge', '활활! 벽난로가 더 뜨거워졌어 🔥');
+  }
+  function stoke(){
+    if(S.logBusy) return;
+    S.logBusy = true;
+    S.stoked++;
+    // 1) 장작이 벽난로 속으로 휙— 날아가는 소리 + 수채화 장작
+    try{ LP.sfx.woodWhoosh(); }catch(e){}
+    spawnLog();
+    // 2) 장작이 벽난로에 톡— 떨어지면 불이 활활! (불꽃 상승 + 불씨 톡톡 + 타닥타닥)
+    setTimeout(() => {
+      S.logBusy = false;
+      boost = 1;
+      try{ LP.sfx.woodLand(); LP.sound.crackle(); }catch(e){}
+      if(fireGlowEl){
+        fireGlowEl.classList.remove('stoke');
+        void fireGlowEl.offsetWidth;
+        fireGlowEl.classList.add('stoke');
+        setTimeout(() => fireGlowEl.classList.remove('stoke'), 1050);
+      }
+      sparkBurst();
+      if(S.stoked % 3 === 1) LP.host.cheer('lounge', '활활! 벽난로가 더 뜨거워졌어 🔥');
+    }, 620);
   }
 
   /* ---------- 따뜻한 코코아 한 모금 ---------- */
@@ -219,11 +308,11 @@
     fireCanvas = LP.$('lounge-fire');
     if(fireCanvas) fctx = fireCanvas.getContext('2d');
     steamEl = LP.$('lounge-steam');
+    fireGlowEl = scene ? scene.querySelector('.fx-fire-glow') : null;
     buildBlizzard();
     buildTree();
     const tree = LP.$('lounge-tree');
     if(tree){
-      let lastTouch = 0;
       tree.addEventListener('pointerdown', function(e){
         if(e.cancelable) e.preventDefault();
         tapTree(e);
@@ -247,7 +336,7 @@
       cancelAnimationFrame(rafId);
     },
     state: S,
-    debug: { stoke: stoke, sip: sip, toggleTwinkle: toggleTwinkle, tapTree: tapTree }
+    debug: { stoke: stoke, sip: sip, toggleTwinkle: toggleTwinkle, tapTree: tapTree, treeAt: treeAt }
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

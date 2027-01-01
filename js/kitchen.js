@@ -18,9 +18,22 @@
     { id: 'strawberry', emoji: '🍓', name: '딸기' },
     { id: 'marsh',      emoji: '🍡', name: '마시멜로' },
     { id: 'broccoli',   emoji: '🥦', name: '브로콜리' },
-    { id: 'pretzel',    emoji: '🥨', name: '프레첼' }
+    { id: 'pretzel',    emoji: '🥨', name: '프레첼' },
+    { id: 'banana',     emoji: '🍌', name: '바나나' },
+    { id: 'biscuit',    emoji: '🧇', name: '비스킷' },
+    { id: 'sausage',    emoji: '🌭', name: '소시지' },
+    { id: 'potato',     emoji: '🥔', name: '감자' },
+    { id: 'grape',      emoji: '🍇', name: '포도' },
+    { id: 'cookie',     emoji: '🍪', name: '쿠키' },
+    { id: 'tangerine',  emoji: '🍊', name: '귤' }
   ];
-  const SLOTS = [ { x: 700, y: 218 }, { x: 822, y: 218 }, { x: 700, y: 350 }, { x: 822, y: 350 }, { x: 761, y: 484 } ];
+  // 퐁듀 접시: 2열 × 6줄 = 12칸
+  const SLOT_COLS = [692, 828];
+  const SLOT_ROWS = [200, 274, 348, 422, 496, 570];
+  const SLOTS = [];
+  for(let r = 0; r < SLOT_ROWS.length; r++){
+    for(let c = 0; c < SLOT_COLS.length; c++) SLOTS.push({ x: SLOT_COLS[c], y: SLOT_ROWS[r] });
+  }
 
   const S = {
     active: false, tab: 'cheese', tool: 'whip',
@@ -34,6 +47,7 @@
   let canvas, ctx, bgImg = null, creamCanvas, creamCtx, cinnaCanvas, cinnaCtx, fxEl;
   let rafId = 0, lastSquirt = 0, lastSprinkle = 0, lastBubble = 0, lastMarsh = null;
   let dragging = false, pointerId = null;
+  let elCard = null, elStageCol = null;
 
   function rr(c, x, y, w, h, r){
     r = Math.min(r, w / 2, h / 2);
@@ -102,7 +116,7 @@
       S.selected = d.id;
       syncFondueUI();
     }
-    if(S.board.length >= 5) return;
+    if(S.board.length >= SLOTS.length) return;
     const slot = SLOTS[S.board.length];
     S.anim = { dipper: d, slot: slot, start: now(), dur: 1450, sounds: { a: false, b: false, c: false } };
     try{ LP.sfx.plop(); }catch(e){}
@@ -277,20 +291,20 @@
     ctx.fillText('퐁듀 접시', bx + bw / 2, by + 36);
     ctx.restore();
 
-    // 담긴 재료 그리기
+    // 담긴 재료 그리기 (2열 × 6줄 찰떡 배치)
     S.board.forEach((id, i) => {
       const d = getDipper(id), sl = SLOTS[i]; if(!d || !sl) return;
       const bob = Math.sin(t / 420 + i * 1.3) * 2;
       // 퐁듀 옷 코팅
       ctx.fillStyle = C.drip;
-      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + 24 + bob, 36, 19, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(sl.x - 22, sl.y + 38 + bob, 7, 12, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(sl.x + 20, sl.y + 40 + bob, 6, 14, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + 15 + bob, 23, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x - 14, sl.y + 24 + bob, 4.6, 8, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x + 13, sl.y + 26 + bob, 4.2, 9, -0.15, 0, Math.PI * 2); ctx.fill();
       // 재료
-      emoji(ctx, d.emoji, sl.x, sl.y - 4 + bob, 76);
+      emoji(ctx, d.emoji, sl.x, sl.y - 2 + bob, 52);
       // 반짝
       ctx.fillStyle = 'rgba(255,250,220,.85)';
-      ctx.beginPath(); ctx.arc(sl.x - 18, sl.y - 20 + bob, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sl.x - 12, sl.y - 14 + bob, 2.4, 0, Math.PI * 2); ctx.fill();
     });
 
     /* 찍는 중 애니메이션 */
@@ -328,10 +342,10 @@
       // 코팅
       if(coatA > 0){
         ctx.save(); ctx.globalAlpha = coatA; ctx.fillStyle = C.drip;
-        ctx.beginPath(); ctx.ellipse(p.x, p.y + 22, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 15, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      emoji(ctx, d.emoji, p.x, p.y, 76);
+      emoji(ctx, d.emoji, p.x, p.y, 58);
       if(u >= 1) finishDip();
     }
 
@@ -392,16 +406,25 @@
   }
   function stampCream(x, y){
     if(!creamCtx) return;
-    const r = 24 + Math.random() * 8;
-    const blots = [[0, 0, r], [r * 0.7, r * 0.25, r * 0.78], [-r * 0.7, r * 0.3, r * 0.7], [0, -r * 0.55, r * 0.7], [0, r * 0.5, r * 0.75]];
+    // 컵 위(rim y=338)보다 높이 쌓을수록 살짝 더 크고 풍성한 소용돌이 한 숟갈 — 위쪽 천장 없음!
+    const above = LP.clamp((338 - y) / 210, 0, 1);
+    const r = (23 + Math.random() * 7) * (1 + above * 0.26);
+    // 부드러운 그림자
+    creamCtx.fillStyle = 'rgba(112,80,50,.20)';
+    creamCtx.beginPath(); creamCtx.ellipse(x, y + r * 0.56, r * 1.02, r * 0.52, 0, 0, Math.PI * 2); creamCtx.fill();
+    const blots = [[0, 0, r], [r * 0.72, r * 0.24, r * 0.8], [-r * 0.72, r * 0.3, r * 0.72],
+      [0, -r * 0.55, r * 0.74], [0, r * 0.5, r * 0.76], [r * 0.34, -r * 0.44, r * 0.48], [-r * 0.36, -r * 0.4, r * 0.46]];
     blots.forEach(([dx, dy, rr0]) => {
       const g = creamCtx.createRadialGradient(x + dx - rr0 * 0.3, y + dy - rr0 * 0.35, 2, x + dx, y + dy, rr0);
       g.addColorStop(0, '#fffdf6'); g.addColorStop(0.65, '#fdf3df'); g.addColorStop(1, '#ecd9b8');
       creamCtx.fillStyle = g;
       creamCtx.beginPath(); creamCtx.arc(x + dx, y + dy, rr0, 0, Math.PI * 2); creamCtx.fill();
     });
-    // 살짝 갈색 시나몬 듬뿍? 휘핑 결
-    creamCtx.strokeStyle = 'rgba(210,175,125,.55)'; creamCtx.lineWidth = 3; creamCtx.lineCap = 'round';
+    // 부드러운 하이라이트 소용돌이 + 살짝 갈색 휘핑 결
+    creamCtx.lineCap = 'round';
+    creamCtx.strokeStyle = 'rgba(255,255,255,.75)'; creamCtx.lineWidth = Math.max(2.4, r * 0.14);
+    creamCtx.beginPath(); creamCtx.arc(x - r * 0.08, y - r * 0.1, r * 0.48, 3.5, 5.25); creamCtx.stroke();
+    creamCtx.strokeStyle = 'rgba(205,170,122,.55)'; creamCtx.lineWidth = 3;
     creamCtx.beginPath(); creamCtx.arc(x, y, r * 0.62, 0.3, 2.2); creamCtx.stroke();
     S.creamBlobs.push({ x: x, y: y });
   }
@@ -588,8 +611,8 @@
   function setTool(tool){
     S.tool = tool;
     document.querySelectorAll('#cocoa-tools .chip').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
-    const hint = LP.$('cocoa-hint');
-    if(hint) hint.textContent = tool === 'whip' ? '🧁 컵 위를 꾹 끌면 휘핑크림이 쭉쭉! 겹겹이 짜 보세요'
+      const hint = LP.$('cocoa-hint');
+    if(hint) hint.textContent = tool === 'whip' ? '🧁 컵 위를 꾹 끌면 휘핑크림이 쭉쭉! 맨 위까지 높이높이 쌓아 보세요'
       : tool === 'marsh' ? '🍬 컵 위를 톡 누를 때마다 마시멜로가 하나씩 톡톡!'
       : '✨ 컵 위를 쓱쓱 문지르면 시나몬 가루가 사르르~';
     try{ LP.sfx.tick(); }catch(e){}
@@ -616,7 +639,7 @@
     // 퐁듀: 접시 위 재료 탭 → 냠냠 / 그 밖은 냄비에 찍기
     const hit = S.board.map((id, i) => ({ id: id, i: i, sl: SLOTS[i] })).reverse().find(o => {
       const dx = p.x - o.sl.x, dy = p.y - o.sl.y;
-      return dx * dx + dy * dy < 58 * 58;
+      return dx * dx + dy * dy < 34 * 34;
     });
     if(hit){ eatDipper(hit.id); return; }
     dipSelected();
@@ -634,14 +657,15 @@
   }
   function handleCocoaAt(x, y, isDown){
     if(S.tool === 'whip'){
+      // 화면 맨 위 끝까지 — 보이지 않는 천장 없이 휘핑크림을 높이높이 쌓을 수 있어요!
+      const tx = LP.clamp(x, 34, 866);
+      const ty = LP.clamp(y, 20, 624);
       const last = S.creamBlobs[S.creamBlobs.length - 1];
-      const dist = last ? Math.hypot(x - last.x, y - last.y) : 999;
-      if(isDown || dist > 26){
-        if(y > 270 && y < 620){
-          stampCream(x, y);
-          S.cinnaSpecks.push(1);
-          if(now() - lastSquirt > 90){ lastSquirt = now(); try{ LP.sfx.squirt(); }catch(e){} }
-        }
+      const dist = last ? Math.hypot(tx - last.x, ty - last.y) : 999;
+      if(isDown || dist > 24){
+        stampCream(tx, ty);
+        S.cinnaSpecks.push(1);
+        if(now() - lastSquirt > 90){ lastSquirt = now(); try{ LP.sfx.squirt(); }catch(e){} }
       }
     } else if(S.tool === 'marsh'){
       if(!isDown) return;
@@ -662,11 +686,21 @@
   /* =========================================================
      초기화
      ========================================================= */
+  function fitStage(){
+    if(!elStageCol || !elCard) return;
+    LP.fitStage(elStageCol, elCard, 480, 640);
+  }
+  function scheduleFit(){
+    requestAnimationFrame(fitStage);
+    setTimeout(fitStage, 60);
+  }
   function init(){
     canvas = LP.$('kitchen-canvas');
     if(!canvas) return;
     ctx = canvas.getContext('2d');
     fxEl = LP.$('kitchen-fx');
+    elCard = LP.$('kitchen-stage-card');
+    elStageCol = document.querySelector('#screen-kitchen .stage-col');
     creamCanvas = document.createElement('canvas'); creamCanvas.width = W; creamCanvas.height = H;
     creamCtx = creamCanvas.getContext('2d');
     cinnaCanvas = document.createElement('canvas'); cinnaCanvas.width = W; cinnaCanvas.height = H;
@@ -689,11 +723,16 @@
 
     S.fondueKind = 'cheese';
     syncFondueUI();
+    window.addEventListener('resize', () => { if(S.active) scheduleFit(); });
+    if(typeof ResizeObserver !== 'undefined' && elStageCol){
+      try{ new ResizeObserver(() => { if(S.active) fitStage(); }).observe(elStageCol); }catch(e){}
+    }
   }
 
   LP.rooms.kitchen = {
     enter(){
       S.active = true;
+      scheduleFit();
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(loop);
     },
@@ -703,7 +742,7 @@
       dragging = false;
     },
     state: S,
-    debug: { setTab: setTab, setTool: setTool, selectDipper: selectDipper, dipSelected: dipSelected, eatDipper: eatDipper, yumButton: yumButton, resetFondue: resetFondue, resetCocoa: resetCocoa, sipCocoa: sipCocoa, stampCream: stampCream, placeMarsh: placeMarsh, sprinkleCinna: sprinkleCinna, finishDip: finishDip, render: render }
+    debug: { setTab: setTab, setTool: setTool, selectDipper: selectDipper, dipSelected: dipSelected, eatDipper: eatDipper, yumButton: yumButton, resetFondue: resetFondue, resetCocoa: resetCocoa, sipCocoa: sipCocoa, stampCream: stampCream, placeMarsh: placeMarsh, sprinkleCinna: sprinkleCinna, finishDip: finishDip, render: render, fitStage: fitStage }
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

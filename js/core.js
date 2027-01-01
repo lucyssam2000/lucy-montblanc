@@ -26,6 +26,24 @@
   LP.rand = function(min, max){ return min + Math.random() * (max - min); };
   LP.pick = function(arr){ return arr[Math.floor(Math.random() * arr.length)]; };
   LP.clamp = function(v, a, b){ return Math.max(a, Math.min(b, v)); };
+  // 무대 카드가 방 안에서 잘리지 않고 딱 맞게 들어가도록 남은 높이에 맞춰 최대 너비를 계산
+  LP.fitStage = function(col, card, capMobile, capDesktop){
+    if(!col || !card) return;
+    const cs = getComputedStyle(col);
+    const gap = parseFloat(cs.rowGap || cs.gap) || 0;
+    let used = 0;
+    Array.prototype.forEach.call(col.children, ch => {
+      if(ch === card || ch.hidden) return;
+      const d = getComputedStyle(ch);
+      if(d.display === 'none' || d.position === 'absolute') return;
+      used += ch.offsetHeight + gap;
+    });
+    const avail = col.clientHeight - used;
+    if(avail < 40) return;
+    const cap = window.innerWidth >= 900 ? (capDesktop || 640) : (capMobile || 480);
+    const w = Math.max(150, Math.min(cap, avail * 900 / 700));
+    card.style.maxWidth = w.toFixed(1) + 'px';
+  };
   LP.fileStamp = function(d){
     d = d || new Date();
     const p = n => String(n).padStart(2, '0');
@@ -98,7 +116,27 @@
     'snap-terrace': 'assets/snap-terrace.webp',
     'snap-train': 'assets/snap-train.webp',
     'avatar-lucy': 'assets/avatar-lucy-winter.webp',
-    'lucy-face': 'assets/avatar-lucy-winter-face.webp'
+    'lucy-face': 'assets/avatar-lucy-winter-face.webp',
+    // 🎁 크리스마스 마켓 수채화 선물 10종
+    'shop-ginger': 'assets/shop-ginger.webp',
+    'shop-ornament': 'assets/shop-ornament.webp',
+    'shop-bell': 'assets/shop-bell.webp',
+    'shop-candy': 'assets/shop-candy.webp',
+    'shop-globe': 'assets/shop-globe.webp',
+    'shop-wreath': 'assets/shop-wreath.webp',
+    'shop-stocking': 'assets/shop-stocking.webp',
+    'shop-cookie': 'assets/shop-cookie.webp',
+    'shop-chocotree': 'assets/shop-chocotree.webp',
+    'shop-mitten': 'assets/shop-mitten.webp',
+    // 🔴 트리 수채화 오너먼트 8종
+    'orn-red-ball': 'assets/orn-red-ball.webp',
+    'orn-gold-ball': 'assets/orn-gold-ball.webp',
+    'orn-snow-ball': 'assets/orn-snow-ball.webp',
+    'orn-bow': 'assets/orn-bow.webp',
+    'orn-star': 'assets/orn-star.webp',
+    'orn-bell': 'assets/orn-bell.webp',
+    'orn-candy-drop': 'assets/orn-candy-drop.webp',
+    'orn-pinecone': 'assets/orn-pinecone.webp'
   };
   LP.preload = function(){
     Object.values(LP.ASSETS).forEach(src => { LP.loadImg(src).catch(() => {}); });
@@ -478,6 +516,31 @@
       noise({ dur: .5, vol: .045, type: 'highpass', f: 2200, attack: .16, delay: .1 });
       tone({ f: 440, f2: 250, type: 'sine', dur: .45, vol: .03, attack: .1 });
     },
+    skiRun(){ // 1인칭 활강 — 길게 이어지는 산바람 소리 (부드럽게)
+      noise({ dur: 3.2, vol: .075, type: 'bandpass', f: 340, f2: 1150, q: 1.1, attack: .45 });
+      noise({ dur: 2.9, vol: .032, type: 'highpass', f: 2400, attack: .5, delay: .2 });
+      tone({ f: 280, f2: 400, type: 'sine', dur: 1.6, vol: .022, attack: .3 });
+    },
+    skiCarve(){ // 스키 날이 눈을 가르는 사각— 소리
+      noise({ dur: .38, vol: .06, type: 'bandpass', f: 1050, f2: 2500, q: 1.5, attack: .05 });
+      noise({ dur: .24, vol: .035, type: 'highpass', f: 3100, attack: .04, delay: .02 });
+    },
+    woodWhoosh(){ // 장작이 휙— 날아가는 바람
+      noise({ dur: .42, vol: .055, type: 'bandpass', f: 380, f2: 900, q: 1.1, attack: .07 });
+    },
+    woodLand(){ // 장작이 벽난로에 톡— 떨어지며 불이 활활
+      tone({ f: 180, f2: 82, type: 'triangle', dur: .14, vol: .22, lp: 520 });
+      noise({ dur: .09, vol: .085, type: 'bandpass', f: 640, q: 1.1 });
+      noise({ dur: .5, vol: .05, type: 'highpass', f: 1400, attack: .1, delay: .04 });
+      this.crackle(); this.crackle();
+    },
+    ding(){ // 포장 완성 — 아주 부드러운 종소리
+      tone({ f: 880, type: 'sine', dur: .5, vol: .06, attack: .012 });
+      tone({ f: 1318.5, type: 'sine', dur: .42, vol: .035, delay: .05, attack: .012 });
+    },
+    sparkle(){
+      [0, .07, .14, .21].forEach((d, i) => tone({ f: 1400 + i * 260, type: 'sine', dur: .22, vol: .028, delay: d }));
+    },
     spray(){ noise({ dur: .18, vol: .05, type: 'highpass', f: 3200, attack: .03 }); },
     whistle(){ // 🚂 뿌우~ 부드러운 기적 (두 음 + 살랑 진동)
       const c = ctxIfOn(); if(!c) return;
@@ -560,7 +623,7 @@
       cheer: ['뿌우~ 정말 멋지다!', '정말 잘한다 👏', '기차 여행이 너무 즐거워!', '코코아 한 모금 어때? ☕']
     },
     market: {
-      hello: ['겨울 선물 골라 볼까? 🎁', '타탄 리본으로 예쁘게 포장해 보자 🎀'],
+      hello: ['겨울 선물 골라 상자에 쏙 담아 볼까? 🎁', '타탄 리본으로 예쁘게 포장해 보자 🎀'],
       cheer: ['와, 정말 예쁜 선물이야!', '정말 잘한다 👏', '산타의 공방 같아! 🎅', '리본이 너무 귀여워 🎀']
     },
     snap: {

@@ -513,14 +513,17 @@ button:disabled{opacity:.42;cursor:default;}
 .mug-hotspot:active{background:rgba(255,226,170,.18);}
 .tree-layer{position:absolute;left:70.5%;top:27.5%;width:29%;height:33.5%;z-index:7;cursor:pointer;}
 .tree-layer .orn{
-  position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
-  font-size:clamp(13px, 3.9vw, 22px);line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));
+  position:absolute;left:var(--x);top:var(--y);
+  transform:translate(-50%,-50%) rotate(var(--rot,0deg));
   pointer-events:none;animation:ornDrop .5s cubic-bezier(.3,1.6,.5,1);
 }
-.tree-layer .orn pre{display:none;}
-@keyframes ornDrop{0%{transform:translate(-50%,-160%) scale(.5) rotate(-20deg);opacity:0;}60%{transform:translate(-50%,-40%) scale(1.18) rotate(8deg);opacity:1;}100%{transform:translate(-50%,-50%) scale(1) rotate(0);}}
+.tree-layer .orn img{
+  display:block;height:clamp(14px, 3.9vw, 24px);width:auto;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.42));
+}
+@keyframes ornDrop{0%{transform:translate(-50%,-170%) scale(.5) rotate(calc(var(--rot,0deg) - 24deg));opacity:0;}60%{transform:translate(-50%,-44%) scale(1.14) rotate(var(--rot,0deg));opacity:1;}100%{transform:translate(-50%,-50%) scale(1) rotate(var(--rot,0deg));}}
 .tree-layer .orn.fresh{animation:ornDrop .55s cubic-bezier(.3,1.6,.5,1), ornSwing 1.6s ease-in-out .55s;}
-@keyframes ornSwing{0%,100%{transform:translate(-50%,-50%) rotate(0);}30%{transform:translate(-50%,-50%) rotate(10deg);}60%{transform:translate(-50%,-50%) rotate(-8deg);}}
+@keyframes ornSwing{0%,100%{transform:translate(-50%,-50%) rotate(var(--rot,0deg));}30%{transform:translate(-50%,-53%) rotate(calc(var(--rot,0deg) + 11deg));}60%{transform:translate(-50%,-50%) rotate(calc(var(--rot,0deg) - 8deg));}}
 .tree-glow{position:absolute;left:70.5%;top:27.5%;width:29%;height:33.5%;z-index:5;pointer-events:none;mix-blend-mode:screen;transition:opacity .4s;}
 .tree-glow.off{opacity:0;}
 .tree-twinkle{
@@ -539,10 +542,40 @@ button:disabled{opacity:.42;cursor:default;}
 /* 불꽃 탭 시 반짝(무음) */
 .ember-pop{position:absolute;z-index:8;font-size:14px;pointer-events:none;animation:emberUp 1s ease-out forwards;}
 @keyframes emberUp{0%{transform:translate(-50%,-50%) scale(.5);opacity:1;}100%{transform:translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1);opacity:0;}}
+/* 🔥 장작 톡 — 수채화 장작이 벽난로 속으로 휙— 날아갔다가 불꽃이 활활 */
+.toss-log{
+  position:absolute;left:var(--x0);top:var(--y0);width:14.5%;z-index:8;pointer-events:none;
+  transform-origin:50% 50%;will-change:left,top,transform;
+  filter:drop-shadow(0 4px 5px rgba(0,0,0,.45));
+  animation:logToss .62s cubic-bezier(.25,.1,.5,1) forwards;
+}
+.toss-log svg{width:100%;height:auto;display:block;overflow:visible;}
+@keyframes logToss{
+  0%{left:var(--x0);top:var(--y0);opacity:0;transform:translate(-50%,-50%) rotate(-42deg) scale(.5);}
+  10%{opacity:1;}
+  45%{left:var(--xm);top:var(--ym);opacity:1;transform:translate(-50%,-50%) rotate(140deg) scale(.94);}
+  86%{left:var(--x1);top:var(--y1);opacity:1;transform:translate(-50%,-50%) rotate(332deg) scale(.56);}
+  100%{left:var(--x1);top:var(--y1);opacity:0;transform:translate(-50%,-50%) rotate(360deg) scale(.3);}
+}
+.ember-pop.ember-dot{
+  width:calc(var(--s) * 1px);height:calc(var(--s) * 1px);border-radius:50%;font-size:0;
+  background:radial-gradient(circle,#fff7d6 0%, var(--c) 45%, rgba(255,120,30,0) 78%);
+  mix-blend-mode:screen;
+}
+.fx-fire-glow.stoke{animation:fireSurge 1.05s ease-out;}
+@keyframes fireSurge{0%{transform:scale(1);filter:brightness(1);}22%{transform:scale(1.24);filter:brightness(1.5);}55%{transform:scale(1.09);filter:brightness(1.2);}100%{transform:scale(1);filter:brightness(1);}}
 
 /* ---------- ⛷️ 스키 & 설산 리프트 ---------- */
+#ski-scene{touch-action:none;}
 #ski-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;}
-.ski-hud{position:absolute;top:8.4%;left:50%;transform:translateX(-50%);z-index:9;max-width:84%;pointer-events:none;}
+.ski-hud{position:absolute;top:8.4%;left:50%;transform:translateX(-50%);z-index:9;max-width:88%;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.ski-steer{
+  display:inline-block;font-family:var(--jua);font-size:11px;color:#5a2c08;white-space:nowrap;
+  background:rgba(255,236,186,.95);border:1.8px solid #e2ac60;padding:4px 11px 3px;border-radius:999px;
+  box-shadow:0 2px 0 rgba(30,15,5,.35), 0 5px 12px rgba(0,0,0,.28);
+  animation:steerBob 1.6s ease-in-out infinite;
+}
+@keyframes steerBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-2px);}}
 .ski-status{
   display:inline-block;font-family:var(--jua);font-size:12px;color:#4a2a12;white-space:nowrap;
   background:rgba(255,246,230,.95);border:2px solid #e2ac60;padding:5px 12px 4px;border-radius:999px;
@@ -645,14 +678,19 @@ button:disabled{opacity:.42;cursor:default;}
 .ai-note{font-size:9.5px;font-weight:700;color:#8b6e56;text-align:center;line-height:1.15;letter-spacing:-.01em;}
 
 /* ---------- 작은 조작 칩 다듬기 ---------- */
-#fondue-dippers{gap:4px;}
-.chip.dip{font-size:11px;padding:5px 7px 4px;}
+#fondue-dippers{gap:3px 4px;}
+.chip.dip{font-size:10.5px;padding:4px 6px 3px;gap:2px;}
+.chip.dip .ci{font-size:12px;}
 .chip.dip.done{background:linear-gradient(180deg,#e7f4e4,#c4e2bd);border-color:#7fb586;color:#27512f;}
 .chip.dip.done::after{content:' ✓';font-family:var(--body);font-weight:800;}
 .chip.dip.eaten{opacity:.4;}
 #cocoa-tools{flex-wrap:wrap;gap:4px;}
 .chip.tool{font-size:11px;padding:5px 8px 4px;}
-.chip.mitem{font-size:11px;padding:5px 8px 4px;}
+.chip.mitem{font-size:10.5px;padding:4px 6px 3px;gap:3px;}
+.chip.mitem .ci-img{width:15px;height:15px;object-fit:contain;flex:none;display:block;filter:drop-shadow(0 1px 1px rgba(80,50,25,.25));}
+#market-items{gap:3px 4px;}
+.market-level{width:100%;gap:3px;}
+.market-level .tab{flex:1 1 0;text-align:center;padding:5px 6px 4px;font-size:11.5px;}
 .chip.rchip{font-size:11px;padding:5px 8px 4px;}
 #market-ribbon{gap:5px;}
 #snap-filter{flex-wrap:wrap;row-gap:5px;gap:4px;}

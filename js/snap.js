@@ -476,8 +476,8 @@
     pctx.drawImage(subjectCanvas, 0, 0);
     pctx.restore();
     if(S.stamp) drawStamp(pctx);
-    // 은은한 대각선 워터마크 (사진 위)
-    LP.drawWatermark(pctx, W, H, { size: 26, color: 'rgba(168,132,224,.22)' });
+    // v1.2 — 아이 얼굴 위로 대각선 워터마크가 지나가지 않게! 사진 위 워터마크 제거
+    //   (저작권 표기는 아래 흰 폴라로이드 여백의 © 문구로 깔끔하게)
 
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -857,7 +857,6 @@
       c.fillText('루시의 몽블랑 스냅', W / 2, H - 58);
       c.fillStyle = '#b3761f'; c.font = 'italic 700 27px Georgia, "Times New Roman", serif';
       c.fillText('Mont Blanc · ' + YEAR, W / 2, H - 24);
-      LP.drawWatermark(c, W, H, { size: 26, color: 'rgba(168,132,224,.22)' });
       LP.drawCopyrightFooter(c, W, H, { size: 15, pad: 8, color: 'rgba(112,82,56,.9)' });
     }
     return ex;

@@ -17,7 +17,7 @@
 @font-face{font-family:'Jua';src:url('assets/Jua-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap;}
 @font-face{font-family:'Pretendard';src:url('assets/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}
 </style>
-<link rel="stylesheet" href="styles.css?v=1.1">
+<link rel="stylesheet" href="styles.css?v=1.2">
 </head>
 <body>
 <video id="snap-video" class="visually-hidden" playsinline muted></video>
@@ -59,6 +59,7 @@
         <div class="night-lights" id="entry-lights" aria-hidden="true"></div>
         <div class="sky-stars" data-stars="entry" aria-hidden="true"></div>
         <div class="snowfall" id="entry-snow" aria-hidden="true"></div>
+        <div class="entry-gust" id="entry-gust" aria-hidden="true"></div>
         <div class="scene-veil entry-veil" aria-hidden="true"></div>
         <button id="door-hotspot" class="door-hotspot" type="button" aria-label="리스가 걸린 산장 문을 톡 눌러 안으로 들어가기">
           <span class="door-pulse">🔔 리스 · 톡</span>
@@ -234,7 +235,7 @@
             <button class="chip tool" type="button" data-tool="marsh"><span class="ci">🍬</span>마시멜로</button>
             <button class="chip tool" type="button" data-tool="cinna"><span class="ci">✨</span>시나몬</button>
           </div>
-          <p class="ctrl-hint" id="cocoa-hint">컵 위를 손가락으로 쓱쓱! 휘핑은 위로 높이높이, 마시멜로는 톡톡, 시나몬은 사르르 뿌려져요</p>
+          <p class="ctrl-hint" id="cocoa-hint">컵 위 아무 곳이나 톡톡! 휘핑은 높이높이, 마시멜로는 휘핑 위에도 마구 뿌려져요</p>
           <div class="btn-row">
             <button id="cocoa-sip" class="primary-btn" type="button">☕ 한 모금</button>
             <button id="cocoa-reset" class="ghost-btn" type="button">🔄 새 컵</button>
@@ -293,6 +294,7 @@
         <canvas id="train-window" class="train-window-canvas" width="600" height="520" aria-label="기차 창밖으로 지나가는 눈 덮인 알프스 육교와 마을 풍경"></canvas>
         <div class="fx-steam train-steam" id="train-steam" aria-hidden="true"><i></i><i></i><i></i></div>
         <button id="train-mug" class="train-mug-hotspot" type="button" aria-label="쟁반 위 핫코코아 한 모금 마시기"></button>
+        <div id="train-sip-bubble" class="train-sip-bubble" aria-hidden="true">☕ 홀짝~ 따뜻한 핫코코아!</div>
         <div class="train-bar">
           <button class="chip tbtn main" id="train-whistle" type="button">🚂 뿌우~</button>
           <button class="chip tbtn" id="train-night" type="button" aria-pressed="false">🌙 밤 마을</button>
@@ -315,10 +317,11 @@
   </header>
   <div class="screen-body room-body market-body">
     <img class="room-bg" src="assets/room-market.webp" alt="" draggable="false">
+    <div class="market-twinkle" id="market-twinkle" aria-hidden="true"><div class="market-twinkle-inner" id="market-twinkle-inner"></div></div>
     <div class="room-grid">
       <div class="stage-col">
         <div class="stage-card" id="market-stage-card">
-          <canvas id="market-canvas" width="900" height="700" aria-label="따뜻한 나무 탁자 위 깊은 초록 선물 상자에 크리스마스 선물을 칸칸이 쏙 담고 타탄 리본으로 포장하는 무대"></canvas>
+          <canvas id="market-canvas" width="900" height="840" aria-label="따뜻한 나무 탁자 위 깊은 초록 선물 상자에 크리스마스 선물을 칸칸이 쏙 담고 타탄 리본으로 포장하는 무대"></canvas>
           <div class="stage-fx" id="market-fx" aria-hidden="true"></div>
         </div>
       </div>
@@ -329,12 +332,12 @@
             <button class="tab on" type="button" role="tab" data-level="3">3×3</button>
             <button class="tab" type="button" role="tab" data-level="4">4×4</button>
           </div>
-          <div class="ctrl-label">선물 고르기 <small>고르고 → 칸을 톡! 담은 칸을 다시 누르면 쏙 빠져요</small></div>
-          <div class="chip-row wrap market-items" id="market-items">
-            <button class="chip mitem" type="button" data-item="ginger"><img class="ci-img" src="assets/shop-ginger.webp" alt="">진저브레드 맨</button>
-            <button class="chip mitem" type="button" data-item="ornament"><img class="ci-img" src="assets/shop-ornament.webp" alt="">빨간 오너먼트</button>
+          <p class="market-hint" id="market-hint">🎁 선물을 톡 고르거나 칸으로 끌어다 놓으면 쏙! 담긴 칸을 다시 누르면 쏙 빠져요</p>
+          <div class="market-items" id="market-items">
+            <button class="chip mitem" type="button" data-item="ginger"><img class="ci-img" src="assets/shop-ginger.webp" alt="">진저맨</button>
+            <button class="chip mitem" type="button" data-item="ornament"><img class="ci-img" src="assets/shop-ornament.webp" alt="">오너먼트</button>
             <button class="chip mitem" type="button" data-item="bell"><img class="ci-img" src="assets/shop-bell.webp" alt="">골드 벨</button>
-            <button class="chip mitem" type="button" data-item="candy"><img class="ci-img" src="assets/shop-candy.webp" alt="">캔디케인</button>
+            <button class="chip mitem" type="button" data-item="candy"><img class="ci-img" src="assets/shop-candy.webp" alt="">캔디</button>
             <button class="chip mitem" type="button" data-item="globe"><img class="ci-img" src="assets/shop-globe.webp" alt="">스노우볼</button>
             <button class="chip mitem" type="button" data-item="wreath"><img class="ci-img" src="assets/shop-wreath.webp" alt="">미니 리스</button>
             <button class="chip mitem" type="button" data-item="stocking"><img class="ci-img" src="assets/shop-stocking.webp" alt="">산타 양말</button>
@@ -342,11 +345,13 @@
             <button class="chip mitem" type="button" data-item="chocotree"><img class="ci-img" src="assets/shop-chocotree.webp" alt="">초코 트리</button>
             <button class="chip mitem" type="button" data-item="mitten"><img class="ci-img" src="assets/shop-mitten.webp" alt="">니트 장갑</button>
           </div>
-          <div class="ctrl-label">타탄 리본 색</div>
-          <div class="chip-row" id="market-ribbon">
-            <button class="chip rchip on" type="button" data-ribbon="red">❤️ 레드</button>
-            <button class="chip rchip" type="button" data-ribbon="green">💚 그린</button>
-            <button class="chip rchip" type="button" data-ribbon="gold">💛 골드</button>
+          <div class="market-ribbon-row">
+            <span class="market-ribbon-label">🎀 리본</span>
+            <div class="chip-row" id="market-ribbon">
+              <button class="chip rchip on" type="button" data-ribbon="red">❤️ 레드</button>
+              <button class="chip rchip" type="button" data-ribbon="green">💚 그린</button>
+              <button class="chip rchip" type="button" data-ribbon="gold">💛 골드</button>
+            </div>
           </div>
           <div class="btn-row">
             <button id="market-wrap" class="primary-btn" type="button">🎀 리본 포장!</button>
@@ -370,6 +375,7 @@
   </header>
   <div class="screen-body room-body snap-body">
     <img class="room-bg" src="assets/chalet-lounge.webp" alt="" draggable="false">
+    <div class="watermark snap-wm" id="snap-watermark" aria-hidden="true"></div>
     <div class="room-grid snap-grid">
       <div class="stage-col">
         <div class="snap-card" id="snap-card">
@@ -425,13 +431,13 @@
   </div>
 </section>
 
-<script src="js/core.js?v=1.1"></script>
-<script src="js/lounge.js?v=1.1"></script>
-<script src="js/kitchen.js?v=1.1"></script>
-<script src="js/ski.js?v=1.1"></script>
-<script src="js/train.js?v=1.1"></script>
-<script src="js/market.js?v=1.1"></script>
-<script src="js/snap.js?v=1.1"></script>
-<script src="js/main.js?v=1.1"></script>
+<script src="js/core.js?v=1.2"></script>
+<script src="js/lounge.js?v=1.2"></script>
+<script src="js/kitchen.js?v=1.2"></script>
+<script src="js/ski.js?v=1.2"></script>
+<script src="js/train.js?v=1.2"></script>
+<script src="js/market.js?v=1.2"></script>
+<script src="js/snap.js?v=1.2"></script>
+<script src="js/main.js?v=1.2"></script>
 </body>
 </html>

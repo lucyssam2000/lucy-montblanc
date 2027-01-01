@@ -1,25 +1,27 @@
 /* =========================================================
-   🎁 알프스 크리스마스 마켓 — market.js  (v1.1)
+   🎁 알프스 크리스마스 마켓 — market.js  (v1.2)
    깊은 초록 선물 상자를 2×2 · 3×3 · 4×4 칸으로 골라
    수채화 크리스마스 선물 10종을 쏙쏙 담고(다시 누르면 쏙 빼기 · 바꿔 담기)
    타탄 리본(레드·그린·골드)으로 예쁘게 포장!
+   v1.2 — 선물 상자 무대를 훨씬 크게(900×840) + 톡 눌러 담기 & 끌어다 놓기(Drag&Drop) 둘 다 +
+          배경 전구·촛불 웜라이트 반짝반짝
    ========================================================= */
 (function(){
   'use strict';
   const LP = window.LP;
-  const W = 900, H = 700;
+  const W = 900, H = 840;
 
   const ITEMS = [
-    { id: 'ginger',   name: '진저브레드 맨', src: 'assets/shop-ginger.webp' },
-    { id: 'ornament', name: '빨간 오너먼트', src: 'assets/shop-ornament.webp' },
-    { id: 'bell',     name: '골드 벨',       src: 'assets/shop-bell.webp' },
-    { id: 'candy',    name: '캔디케인',      src: 'assets/shop-candy.webp' },
-    { id: 'globe',    name: '스노우볼',      src: 'assets/shop-globe.webp' },
-    { id: 'wreath',   name: '미니 리스',     src: 'assets/shop-wreath.webp' },
-    { id: 'stocking', name: '산타 양말',     src: 'assets/shop-stocking.webp' },
-    { id: 'cookie',   name: '눈꽃 쿠키',     src: 'assets/shop-cookie.webp' },
-    { id: 'chocotree',name: '초코 트리',     src: 'assets/shop-chocotree.webp' },
-    { id: 'mitten',   name: '니트 장갑',     src: 'assets/shop-mitten.webp' }
+    { id: 'ginger',   name: '진저맨',     src: 'assets/shop-ginger.webp' },
+    { id: 'ornament', name: '오너먼트',   src: 'assets/shop-ornament.webp' },
+    { id: 'bell',     name: '골드 벨',    src: 'assets/shop-bell.webp' },
+    { id: 'candy',    name: '캔디',       src: 'assets/shop-candy.webp' },
+    { id: 'globe',    name: '스노우볼',   src: 'assets/shop-globe.webp' },
+    { id: 'wreath',   name: '미니 리스',  src: 'assets/shop-wreath.webp' },
+    { id: 'stocking', name: '산타 양말',  src: 'assets/shop-stocking.webp' },
+    { id: 'cookie',   name: '눈꽃 쿠키',  src: 'assets/shop-cookie.webp' },
+    { id: 'chocotree',name: '초코 트리',  src: 'assets/shop-chocotree.webp' },
+    { id: 'mitten',   name: '니트 장갑',  src: 'assets/shop-mitten.webp' }
   ];
   const BY_ID = {};
   ITEMS.forEach(it => { BY_ID[it.id] = it; });
@@ -30,21 +32,36 @@
     gold:  { base: '#d9a23e', dark: '#96661b', line: '#fff1c2', line2: '#b62f27', bow: '#e8b552' }
   };
   const LEVELS = { 2: { n: 2, gap: 14 }, 3: { n: 3, gap: 10 }, 4: { n: 4, gap: 8 } };
-  const BOX = { x: 170, w: 560, y: 200, h: 480, lidH: 58, pad: 22 };
-  const LID_OPEN_Y = 24;
-  const LID_CLOSED_Y = BOX.y - BOX.lidH + 14; // 156
-  const RIBBON_W = 76;
-  const HRIBBON_Y = BOX.y + BOX.h * 0.40;     // 392
+  // v1.2 — 캔버스를 900×780으로 키우고 상자를 가득 채워 훨씬 크게!
+  const BOX = { x: 122, w: 656, y: 150, h: 656, lidH: 66, pad: 26 };
+  const LID_OPEN_Y = 20;
+  const LID_CLOSED_Y = BOX.y - BOX.lidH + 14; // 98
+  const RIBBON_W = 86;
+  const HRIBBON_Y = BOX.y + BOX.h * 0.42;     // 425.5
+
+  // 배경 room-market.webp(756×1344)의 전구·랜턴·촛불 좌표 (%)
+  const BULBS = [
+    [8.7,19.2,26],[20.4,30.6,22],[31.1,20.5,24],[34.9,22.7,20],[41.9,23.7,22],[46.3,24.1,26],
+    [52.1,23.7,22],[58.6,21.1,22],[62.0,20.5,20],[68.9,18.8,20],[74.2,20.6,22],[78.6,21.5,24],
+    [81.2,20.3,22],[85.6,18.9,20],[90.1,20.3,22],[95.8,17.6,24],
+    [17.7,30.4,34],[45.5,36.4,30],[88.9,27.8,30],[65.1,48.4,26],[85.3,48.1,26],[80.0,50.4,20],
+    [81.2,52.8,24],[81.9,54.2,22],
+    [18.0,65.1,26],[22.2,64.3,22],[24.3,63.9,20],[49.7,65.0,22],[52.2,70.2,20],[47.0,72.9,22],
+    [61.8,64.0,20],[64.7,65.8,22],[68.4,71.9,20],[78.2,72.5,22],[84.1,74.4,22],[86.4,71.9,24],
+    [92.5,73.8,24],[96.4,76.3,24],[11.2,75.6,22],[9.7,76.3,22]
+  ];
 
   const S = {
     active: false, level: 3, n: 3, gap: 10,
     grid: [], selected: null, ribbon: 'red', wrapped: false, wrapAnim: null,
-    wiggleStart: 0, cellAnim: {}, placed: 0
+    wiggleStart: 0, cellAnim: {}, placed: 0,
+    dragId: null, dropIdx: -1
   };
 
   let canvas, ctx, bgImg = null, fxEl, rafId = 0;
   let el = {};
   const imgs = {};
+  let dragState = null, ghostEl = null;
 
   function rr(c, x, y, w, h, r){
     r = Math.min(r, w / 2, h / 2);
@@ -58,11 +75,12 @@
   }
   function now(){ return performance.now(); }
   function seeded(seed){ let s = seed; return function(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-  function drawCover(c, img, dx, dy, dw, dh){
+  function drawCover(c, img, dx, dy, dw, dh, info){
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     if(!iw || !ih) return;
     const s = Math.max(dw / iw, dh / ih);
     const sw = Math.min(iw, dw / s), sh = Math.min(ih, dh / s);
+    if(info){ info.sx = (iw - sw) / 2; info.sy = (ih - sh) / 2; info.s = s; info.dx = dx; info.dy = dy; }
     c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, dx, dy, dw, dh);
   }
 
@@ -162,13 +180,35 @@
   function render(){
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    if(bgImg) drawCover(ctx, bgImg, 0, 0, W, H);
+    const info = {};
+    if(bgImg) drawCover(ctx, bgImg, 0, 0, W, H, info);
     else { ctx.fillStyle = '#6b4423'; ctx.fillRect(0, 0, W, H); }
-    const vg = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.3, W / 2, H / 2, H * 0.9);
-    vg.addColorStop(0, 'rgba(18,9,4,0)'); vg.addColorStop(1, 'rgba(18,9,4,.5)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 
     const t = now();
+
+    // 배경 촛불 웜라이트 반짝임 (table-wood.webp의 촛불 두 자리)
+    if(bgImg && info.s){
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      [[140, 122], [940, 122]].forEach(([fx0, fy0], i) => {
+        const x = info.dx + (fx0 - info.sx) * info.s;
+        const y = info.dy + (fy0 - info.sy) * info.s;
+        const fl = 0.62 + 0.28 * Math.sin(t / 190 + i * 2.1) + 0.1 * Math.sin(t / 53 + i * 1.3);
+        const r = 40 + 7 * Math.sin(t / 310 + i);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(255,248,214,' + (0.78 * fl).toFixed(3) + ')');
+        g.addColorStop(0.34, 'rgba(255,206,112,' + (0.46 * fl).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,170,60,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    const vg = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.32, W / 2, H / 2, H * 0.92);
+    vg.addColorStop(0, 'rgba(18,9,4,0)'); vg.addColorStop(1, 'rgba(18,9,4,.46)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
     const R = RIBBONS[S.ribbon];
 
     // 포장 애니메이션 진행
@@ -205,7 +245,7 @@
     // 상자 그림자
     ctx.save();
     ctx.fillStyle = 'rgba(20,8,2,.42)';
-    ctx.beginPath(); ctx.ellipse(450, BOX.y + BOX.h + 10, 288, 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(450, BOX.y + BOX.h + 9, 330, 20, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     // 상자 안쪽 (열려 있을 때 보이는 어두운 속)
@@ -234,14 +274,22 @@
       const pad = m.n === 4 ? 9 : (m.n === 3 ? 13 : 18);
       for(let i = 0; i < m.n * m.n; i++){
         const r = slotRect(i);
-        const rad = Math.min(18, r.w * 0.16);
+        const rad = Math.min(20, r.w * 0.16);
+        const isDrop = (S.dropIdx === i && S.dragId);
         ctx.save();
         rr(ctx, r.x, r.y, r.w, r.h, rad);
-        ctx.fillStyle = 'rgba(11,33,23,.64)'; ctx.fill();
-        ctx.lineWidth = 3; ctx.setLineDash([9, 7]);
-        ctx.strokeStyle = (S.selected && !S.grid[i]) ? 'rgba(255,234,176,.95)' : 'rgba(255,226,160,.42)';
+        ctx.fillStyle = isDrop ? 'rgba(62,120,86,.82)' : 'rgba(11,33,23,.64)'; ctx.fill();
+        ctx.lineWidth = isDrop ? 5 : 3; ctx.setLineDash(isDrop ? [] : [9, 7]);
+        ctx.strokeStyle = isDrop ? '#fff0b8' : ((S.selected || S.dragId) && !S.grid[i] ? 'rgba(255,234,176,.95)' : 'rgba(255,226,160,.42)');
         ctx.stroke();
         ctx.restore();
+        if(isDrop){
+          ctx.save();
+          const gl = ctx.createRadialGradient(r.cx, r.cy, 4, r.cx, r.cy, Math.max(r.w, r.h) * 0.7);
+          gl.addColorStop(0, 'rgba(255,246,200,.55)'); gl.addColorStop(1, 'rgba(255,230,170,0)');
+          ctx.fillStyle = gl; rr(ctx, r.x, r.y, r.w, r.h, rad); ctx.fill();
+          ctx.restore();
+        }
         const id = S.grid[i];
         if(id){
           // 선물 뒤 따뜻한 크림빛 둥근 빛망울 — 어두운 초록 상자 위에서도 선물이 또렷하게!
@@ -262,9 +310,9 @@
       // 하나도 안 담았을 때 살짝 안내
       let any = false;
       for(let i = 0; i < S.grid.length; i++) if(S.grid[i]){ any = true; break; }
-      if(!any){
+      if(!any && !S.dragId){
         ctx.save();
-        ctx.font = '700 25px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 28px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(10,28,19,.55)';
         ctx.fillStyle = 'rgba(255,238,205,.94)';
         const msg = '선물을 골라 칸에 쏙 담아 보세요!';
@@ -311,7 +359,7 @@
 
     // 리본 나비 매듭
     if(bowK > 0){
-      drawBow(450, LID_CLOSED_Y + 6 - (1 - bowK) * 40, R, bowK < 1 ? 0.55 + bowK * 0.7 : 1.25);
+      drawBow(450, LID_CLOSED_Y + 6 - (1 - bowK) * 40, R, bowK < 1 ? 0.55 + bowK * 0.7 : 1.22);
     }
 
     ctx.restore();
@@ -379,6 +427,19 @@
     LP.toast('아래에서 담을 선물을 먼저 톡 골라 봐! 🎁', 1600);
     return false;
   }
+  // 끌어다 놓기 — 손가락을 떼는 순간 그 칸에 쏙!
+  function placeDragged(id, idx){
+    if(!BY_ID[id] || idx < 0 || idx >= S.grid.length) return;
+    if(S.wrapped || S.wrapAnim) return;
+    S.selected = id;
+    if(S.grid[idx] === id){ S.cellAnim[idx] = now(); try{ LP.sfx.tick(); }catch(e){} syncUI(); return; }
+    S.grid[idx] = id;
+    S.cellAnim[idx] = now();
+    try{ LP.sfx.popSoft(); }catch(e){}
+    const it = BY_ID[id];
+    if(Math.random() < 0.35) LP.host.say('market', LP.pick([it.name + ' 쏙! 좋은데? 🎁', '와, ' + it.name + ' 자리가 딱이야!']), { ms: 1400 });
+    syncUI();
+  }
   function clearAllGrid(){
     S.grid = new Array(S.n * S.n).fill(null);
     S.cellAnim = {};
@@ -434,6 +495,82 @@
     }
   }
 
+  /* ---------- 끌어다 놓기 (Drag & Drop) ---------- */
+  function dropTargetAt(clientX, clientY){
+    const r = canvas.getBoundingClientRect();
+    if(r.width < 2) return -1;
+    if(clientX < r.left - 6 || clientX > r.right + 6 || clientY < r.top - 6 || clientY > r.bottom + 6) return -1;
+    const p = { x: (clientX - r.left) / r.width * W, y: (clientY - r.top) / r.height * H };
+    return slotAt(p.x, p.y);
+  }
+  function makeGhost(id){
+    removeGhost();
+    ghostEl = document.createElement('div');
+    ghostEl.className = 'market-drag-ghost';
+    ghostEl.innerHTML = '<img src="' + BY_ID[id].src + '" alt="">';
+    document.body.appendChild(ghostEl);
+  }
+  function moveGhost(clientX, clientY){
+    if(!ghostEl) return;
+    ghostEl.style.left = clientX + 'px';
+    ghostEl.style.top = clientY + 'px';
+  }
+  function removeGhost(){
+    if(ghostEl){ ghostEl.remove(); ghostEl = null; }
+  }
+  function clearDragVisual(){
+    if(dragState && dragState.chip) dragState.chip.classList.remove('dragging');
+    removeGhost();
+    S.dragId = null; S.dropIdx = -1;
+  }
+  function onItemDown(e){
+    const ch = e.currentTarget;
+    const id = ch.dataset.item;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    if(e.cancelable) e.preventDefault();
+    if(S.wrapped || S.wrapAnim){ toggleItem(id); return; }
+    dragState = { id: id, chip: ch, pid: e.pointerId, sx: e.clientX, sy: e.clientY, active: false };
+    try{ ch.setPointerCapture(e.pointerId); }catch(err){}
+  }
+  function onItemMove(e){
+    if(!dragState || e.pointerId !== dragState.pid) return;
+    const dx = e.clientX - dragState.sx, dy = e.clientY - dragState.sy;
+    if(!dragState.active && (dx * dx + dy * dy) > 42){ // 6.5px 이상 끌면 드래그 시작!
+      dragState.active = true;
+      S.dragId = dragState.id;
+      dragState.chip.classList.add('dragging');
+      makeGhost(dragState.id);
+      try{ LP.sfx.tick(); }catch(err){}
+    }
+    if(!dragState.active) return;
+    if(e.cancelable) e.preventDefault();
+    moveGhost(e.clientX, e.clientY);
+    const idx = dropTargetAt(e.clientX, e.clientY);
+    if(idx !== S.dropIdx){
+      S.dropIdx = idx;
+      if(idx >= 0) try{ LP.sfx.wiggle(); }catch(err){}
+    }
+  }
+  function onItemUp(e){
+    if(!dragState || e.pointerId !== dragState.pid) return;
+    const d = dragState;
+    dragState = null;
+    if(d.active){
+      const idx = dropTargetAt(e.clientX, e.clientY);
+      clearDragVisual();
+      if(idx >= 0) placeDragged(d.id, idx);
+      else LP.toast('상자 칸 위에 놓으면 쏙 담겨요! 🎁', 1300);
+    } else {
+      clearDragVisual();
+      toggleItem(d.id);
+    }
+  }
+  function onItemCancel(e){
+    if(!dragState || e.pointerId !== dragState.pid) return;
+    dragState = null;
+    clearDragVisual();
+  }
+
   /* ---------- 캔버스 포인터 ---------- */
   function canvasPt(e){
     const r = canvas.getBoundingClientRect();
@@ -459,16 +596,45 @@
 
   function fitStage(){
     if(!el.col || !el.card) return;
-    LP.fitStage(el.col, el.card, 480, 640);
+    // 900×840 무대 — 남은 높이를 꽉 채워 선물 상자를 더 크게!
+    LP.fitStage(el.col, el.card, 480, 680, 900 / 840);
   }
   function scheduleFit(){
     requestAnimationFrame(fitStage);
     setTimeout(fitStage, 60);
   }
 
+  /* ---------- 배경 웜라이트 반짝임 ---------- */
+  function buildTwinkle(){
+    const box = LP.$('market-twinkle-inner');
+    if(!box || box.childElementCount) return;
+    const rnd = seeded(9090);
+    BULBS.forEach(([x, y, sz], i) => {
+      const d = document.createElement('span');
+      d.className = 'tw-dot';
+      d.style.cssText = '--x:' + x + '%;--y:' + y + '%;--s:' + sz.toFixed(0) + ';--t:' + (1.5 + rnd() * 2.1).toFixed(2) + 's;--d:' + (rnd() * 3).toFixed(2) + 's;';
+      box.appendChild(d);
+    });
+  }
+  function layoutTwinkle(){
+    const host = document.querySelector('#screen-market .market-body');
+    const box = LP.$('market-twinkle-inner');
+    if(!host || !box) return;
+    const w = host.clientWidth, h = host.clientHeight;
+    if(w < 2 || h < 2) return;
+    const iw = 756, ih = 1344;
+    const s = Math.max(w / iw, h / ih);
+    const dw = iw * s, dh = ih * s;
+    box.style.left = ((w - dw) / 2).toFixed(1) + 'px';
+    box.style.top = ((h - dh) * 0.35).toFixed(1) + 'px';
+    box.style.width = dw.toFixed(1) + 'px';
+    box.style.height = dh.toFixed(1) + 'px';
+  }
+
   function init(){
     canvas = LP.$('market-canvas');
     if(!canvas) return;
+    canvas.width = W; canvas.height = H;
     ctx = canvas.getContext('2d');
     fxEl = LP.$('market-fx');
     el.wrap = LP.$('market-wrap');
@@ -478,7 +644,15 @@
     ITEMS.forEach(it => { LP.loadImg(it.src).then(im => { imgs[it.id] = im; }).catch(() => {}); });
 
     document.querySelectorAll('#market-level .tab').forEach(b => LP.tap(b, () => setLevel(b.dataset.level)));
-    document.querySelectorAll('#market-items .chip').forEach(ch => LP.tap(ch, () => toggleItem(ch.dataset.item)));
+    document.querySelectorAll('#market-items .chip').forEach(ch => {
+      ch.addEventListener('pointerdown', onItemDown);
+      ch.addEventListener('pointermove', onItemMove);
+      ch.addEventListener('pointerup', onItemUp);
+      ch.addEventListener('pointercancel', onItemCancel);
+      ch.addEventListener('keydown', e => {
+        if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggleItem(ch.dataset.item); }
+      });
+    });
     document.querySelectorAll('#market-ribbon .chip').forEach(ch => LP.tap(ch, () => setRibbon(ch.dataset.ribbon)));
     LP.tap(el.wrap, wrapGift);
     LP.tap(LP.$('market-reset'), resetGift);
@@ -487,7 +661,9 @@
     S.n = LEVELS[S.level].n; S.gap = LEVELS[S.level].gap;
     S.grid = new Array(S.n * S.n).fill(null);
     syncUI();
-    window.addEventListener('resize', () => { if(S.active) scheduleFit(); });
+    buildTwinkle();
+    layoutTwinkle();
+    window.addEventListener('resize', () => { layoutTwinkle(); if(S.active) scheduleFit(); });
     if(typeof ResizeObserver !== 'undefined' && el.col){
       try{ new ResizeObserver(() => { if(S.active) fitStage(); }).observe(el.col); }catch(e){}
     }
@@ -497,18 +673,21 @@
     enter(){
       S.active = true;
       scheduleFit();
+      layoutTwinkle();
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(loop);
     },
     leave(){
       S.active = false;
       cancelAnimationFrame(rafId);
+      dragState = null;
+      clearDragVisual();
     },
     state: S,
     debug: {
       toggleItem: toggleItem, setRibbon: setRibbon, wrapGift: wrapGift, resetGift: resetGift,
-      setLevel: setLevel, placeAt: placeAt, slotRect: slotRect, metrics: metrics, fitStage: fitStage,
-      render: render
+      setLevel: setLevel, placeAt: placeAt, placeDragged: placeDragged, slotRect: slotRect, metrics: metrics,
+      fitStage: fitStage, render: render, dropTargetAt: dropTargetAt, layoutTwinkle: layoutTwinkle
     }
   };
 

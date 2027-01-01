@@ -27,8 +27,9 @@
   LP.pick = function(arr){ return arr[Math.floor(Math.random() * arr.length)]; };
   LP.clamp = function(v, a, b){ return Math.max(a, Math.min(b, v)); };
   // 무대 카드가 방 안에서 잘리지 않고 딱 맞게 들어가도록 남은 높이에 맞춰 최대 너비를 계산
-  LP.fitStage = function(col, card, capMobile, capDesktop){
+  LP.fitStage = function(col, card, capMobile, capDesktop, aspect){
     if(!col || !card) return;
+    aspect = aspect || (900 / 700);
     const cs = getComputedStyle(col);
     const gap = parseFloat(cs.rowGap || cs.gap) || 0;
     let used = 0;
@@ -41,7 +42,7 @@
     const avail = col.clientHeight - used;
     if(avail < 40) return;
     const cap = window.innerWidth >= 900 ? (capDesktop || 640) : (capMobile || 480);
-    const w = Math.max(150, Math.min(cap, avail * 900 / 700));
+    const w = Math.max(150, Math.min(cap, avail * aspect));
     card.style.maxWidth = w.toFixed(1) + 'px';
   };
   LP.fileStamp = function(d){
@@ -136,7 +137,16 @@
     'orn-star': 'assets/orn-star.webp',
     'orn-bell': 'assets/orn-bell.webp',
     'orn-candy-drop': 'assets/orn-candy-drop.webp',
-    'orn-pinecone': 'assets/orn-pinecone.webp'
+    'orn-pinecone': 'assets/orn-pinecone.webp',
+    // ⛷️ v1.2 수채화 설산 숲 배경 · 소나무 5종 · 🚂 긴 파노라마 · 🫕 감성 원목 트레이
+    'ski-bg': 'assets/ski-bg.webp',
+    'ski-pine-1': 'assets/ski-pine-1.webp',
+    'ski-pine-2': 'assets/ski-pine-2.webp',
+    'ski-pine-3': 'assets/ski-pine-3.webp',
+    'ski-pine-4': 'assets/ski-pine-4.webp',
+    'ski-pine-5': 'assets/ski-pine-5.webp',
+    'train-panorama': 'assets/train-panorama.webp',
+    'fondue-board': 'assets/fondue-board.webp'
   };
   LP.preload = function(){
     Object.values(LP.ASSETS).forEach(src => { LP.loadImg(src).catch(() => {}); });
@@ -507,6 +517,14 @@
       tone({ f: 240, f2: 96, type: 'triangle', dur: .16, vol: .11, delay: .32, lp: 600 });
       noise({ dur: .1, vol: .05, type: 'lowpass', f: 380, delay: .32 });
     },
+    slurp(){ // ☕ 홀짝~ 따뜻한 코코아를 호로록 마시는 ASMR (부드러운 빨아들이기 + 꿀꺽 + 하아~)
+      noise({ dur: .34, vol: .085, type: 'bandpass', f: 520, f2: 1550, q: 3.2, attack: .07 });
+      noise({ dur: .22, vol: .055, type: 'bandpass', f: 1550, f2: 740, q: 3.8, attack: .03, delay: .25 });
+      tone({ f: 300, f2: 220, type: 'sine', dur: .17, vol: .075, delay: .44, attack: .03 });
+      tone({ f: 205, f2: 140, type: 'triangle', dur: .19, vol: .06, delay: .62, lp: 600 });
+      noise({ dur: .42, vol: .045, type: 'lowpass', f: 950, f2: 480, attack: .1, delay: .82 });
+      noise({ dur: .12, vol: .03, type: 'bandpass', f: 1800, q: 2.4, delay: .08 });
+    },
     cable(){ // 리프트 출발 붕~
       tone({ f: 92, f2: 126, type: 'triangle', dur: .9, vol: .06, attack: .12, lp: 500 });
       noise({ dur: .8, vol: .03, type: 'bandpass', f: 260, f2: 420, q: 1.6, attack: .15 });
@@ -814,16 +832,39 @@
           host.appendChild(s);
         }
       });
-      // --- 입장 화면 눈 내리기 ---
+      // --- 입장 화면 거센 눈보라 (3겹 눈송이 + 바람 줄기 + 눈안개) ---
       const snow = LP.$('entry-snow');
       if(snow && !snow.childElementCount){
         const rnd = LP.seededStars(2027);
-        for(let i = 0; i < 30; i++){
-          const s = document.createElement('span');
-          s.className = 'snowflake';
-          const sz = 4 + rnd() * 6.5;
-          s.style.cssText = '--x:' + (rnd() * 100).toFixed(2) + '%;--s:' + sz.toFixed(1) + 'px;--t:' + (7 + rnd() * 8).toFixed(2) + 's;--d:' + (-rnd() * 14).toFixed(2) + 's;--sway:' + (12 + rnd() * 34).toFixed(0) + 'px;--o:' + (0.5 + rnd() * 0.45).toFixed(2) + ';';
-          snow.appendChild(s);
+        const layers = [
+          { n: 54, s0: 2.2, s1: 4.2, t0: 7.5, t1: 11.5, o0: .5, o1: .78, d0: 10, d1: 20, cls: 'far' },
+          { n: 46, s0: 4, s1: 6.8, t0: 4.8, t1: 7.4, o0: .72, o1: .95, d0: 18, d1: 30, cls: 'mid' },
+          { n: 22, s0: 7, s1: 12, t0: 3.1, t1: 4.8, o0: .82, o1: 1, d0: 26, d1: 40, cls: 'near' }
+        ];
+        layers.forEach(L => {
+          for(let i = 0; i < L.n; i++){
+            const s = document.createElement('span');
+            s.className = 'snowflake ' + L.cls;
+            const sz = L.s0 + rnd() * (L.s1 - L.s0);
+            const blur = L.cls === 'near' ? (0.6 + rnd() * 1.0) : (L.cls === 'far' ? (0.15 + rnd() * 0.5) : 0);
+            s.style.cssText = '--x:' + (rnd() * 100).toFixed(2) + '%;--s:' + sz.toFixed(1) + 'px;--t:' + (L.t0 + rnd() * (L.t1 - L.t0)).toFixed(2) + 's;--d:' + (-rnd() * 12).toFixed(2) + 's;--sway:' + (rnd() * 26 - 8).toFixed(0) + 'px;--drift:' + (L.d0 + rnd() * (L.d1 - L.d0)).toFixed(0) + 'vw;--o:' + (L.o0 + rnd() * (L.o1 - L.o0)).toFixed(2) + ';--blur:' + blur.toFixed(1) + 'px;';
+            snow.appendChild(s);
+          }
+        });
+        const gust = LP.$('entry-gust');
+        if(gust && !gust.childElementCount){
+          for(let i = 0; i < 32; i++){
+            const g2 = document.createElement('span');
+            g2.className = 'gust-streak';
+            g2.style.cssText = '--x:' + (rnd() * 90 - 20).toFixed(1) + '%;--y:' + (rnd() * 105 - 5).toFixed(1) + '%;--w:' + (70 + rnd() * 190).toFixed(0) + 'px;--h:' + (1.4 + rnd() * 2.6).toFixed(1) + 'px;--rot:' + (14 + rnd() * 12).toFixed(1) + 'deg;--t:' + (1.1 + rnd() * 1.9).toFixed(2) + 's;--d:' + (rnd() * 3).toFixed(2) + 's;';
+            gust.appendChild(g2);
+          }
+          for(let i = 0; i < 3; i++){
+            const m = document.createElement('span');
+            m.className = 'gust-mist m' + (i + 1);
+            m.style.cssText = '--t:' + (5.5 + i * 1.7).toFixed(1) + 's;--d:' + (i * 1.9).toFixed(1) + 's;--y:' + (16 + i * 26) + '%;';
+            gust.appendChild(m);
+          }
         }
       }
     },
@@ -868,14 +909,13 @@
 
   /* ---------- 대각선 워터마크 · 연도 ---------- */
   LP.buildWatermark = function(){
-    const wm = LP.$('watermark');
-    if(!wm) return;
-    if(!wm.childElementCount){
-      const row = Array(4).fill(LP.WATERMARK).join('      ');
-      let html = '';
-      for(let i = 0; i < 9; i++) html += '<span>' + row + '</span>';
-      wm.innerHTML = html;
-    }
+    const row = Array(4).fill(LP.WATERMARK).join('      ');
+    let html = '';
+    for(let i = 0; i < 9; i++) html += '<span>' + row + '</span>';
+    ['watermark', 'snap-watermark'].forEach(id => {
+      const wm = LP.$(id);
+      if(wm && !wm.childElementCount) wm.innerHTML = html;
+    });
     document.querySelectorAll('.js-year').forEach(el => { el.textContent = String(LP.YEAR); });
   };
 
@@ -891,6 +931,7 @@
     const pr = LP.rooms[prev];
     if(pr && pr.leave){ try{ pr.leave(); }catch(e){ console.error(e); } }
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.dataset.screen === name));
+    document.body.classList.toggle('on-snap', name === 'snap');
     LP.current = name;
     if(!opts || opts.hash !== false){
       try{ history.replaceState(null, '', '#' + name); }catch(e){}

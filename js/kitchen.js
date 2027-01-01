@@ -27,13 +27,23 @@
     { id: 'cookie',     emoji: '🍪', name: '쿠키' },
     { id: 'tangerine',  emoji: '🍊', name: '귤' }
   ];
-  // 퐁듀 접시: 2열 × 6줄 = 12칸
-  const SLOT_COLS = [692, 828];
-  const SLOT_ROWS = [200, 274, 348, 422, 496, 570];
+  // v1.2 퐁듀 냄비는 왼쪽으로 살짝(34%), 오른쪽에는 감성 원목 곡선 트레이(fondue-board.webp)
+  const POT_X = 305;
+  const TRAY = { x: 554, y: 66, w: 296, h: 626 };
+  const SLOT_ROWS = [128, 222, 316, 410, 504, 598];
+  const SLOT_COLS = [
+    [634, 729],
+    [633, 752],
+    [653, 771],
+    [658, 774],
+    [640, 759],
+    [627, 735]
+  ];
   const SLOTS = [];
   for(let r = 0; r < SLOT_ROWS.length; r++){
-    for(let c = 0; c < SLOT_COLS.length; c++) SLOTS.push({ x: SLOT_COLS[c], y: SLOT_ROWS[r] });
+    for(let c = 0; c < SLOT_COLS[r].length; c++) SLOTS.push({ x: SLOT_COLS[r][c], y: SLOT_ROWS[r] });
   }
+  const MARSH_MAX = 400;
 
   const S = {
     active: false, tab: 'cheese', tool: 'whip',
@@ -41,11 +51,12 @@
     selected: 'bread', board: [], anim: null, eatFx: [],
     bubbles: [],
     // cocoa
-    marsh: [], cinnaSpecks: [], creamBlobs: [], sipT: 0, sipped: false
+    marsh: [], cinnaSpecks: [], creamBlobs: [], sipT: 0, sipped: false, marshFull: false
   };
 
   let canvas, ctx, bgImg = null, creamCanvas, creamCtx, cinnaCanvas, cinnaCtx, fxEl;
-  let rafId = 0, lastSquirt = 0, lastSprinkle = 0, lastBubble = 0, lastMarsh = null;
+  let boardImg = null, marshSprite = null;
+  let rafId = 0, lastSquirt = 0, lastSprinkle = 0, lastBubble = 0, lastMarsh = null, lastMarshSfx = 0;
   let dragging = false, pointerId = null;
   let elCard = null, elStageCol = null;
 
@@ -178,7 +189,7 @@
 
   function drawFondue(t){
     const C = CONTENTS[S.tab === 'choco' ? 'choco' : 'cheese'];
-    const cx = 450;
+    const cx = POT_X;
     const rimY = 318;
 
     /* 탁자 위 냄비 받침 + 작은 불꽃 */
@@ -271,24 +282,26 @@
     /* 김 모락모락 */
     drawSteam(cx, rimY - 26, t, 5, 150);
 
-    /* 접시(나무 도마) 위에 담긴 재료 */
-    const bx = 618, by = 118, bw = 282, bh = 494;
+    /* v1.2 감성 원목 곡선 트레이(fondue-board.webp) 위에 담긴 재료 */
+    const bx = TRAY.x, by = TRAY.y, bw = TRAY.w, bh = TRAY.h;
     ctx.save();
-    ctx.shadowColor = 'rgba(20,8,2,.45)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
-    const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
-    bg.addColorStop(0, '#b8804b'); bg.addColorStop(0.5, '#9a673b'); bg.addColorStop(1, '#7b4e29');
-    rr(ctx, bx, by, bw, bh, 26); ctx.fillStyle = bg; ctx.fill();
-    ctx.restore();
-    rr(ctx, bx, by, bw, bh, 26); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,220,170,.28)'; ctx.stroke();
-    ctx.save(); ctx.globalAlpha = .14; ctx.strokeStyle = '#3c220e'; ctx.lineWidth = 3;
-    for(let i = 0; i < 5; i++){
-      ctx.beginPath(); ctx.moveTo(bx + 26, by + 70 + i * 92); ctx.bezierCurveTo(bx + 100, by + 52 + i * 92, bx + 190, by + 92 + i * 92, bx + bw - 24, by + 70 + i * 92); ctx.stroke();
+    ctx.shadowColor = 'rgba(16,6,2,.55)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+    if(boardImg){
+      ctx.drawImage(boardImg, bx, by, bw, bh);
+    } else {
+      const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      bg.addColorStop(0, '#c08a52'); bg.addColorStop(0.5, '#a06c3d'); bg.addColorStop(1, '#7b4e29');
+      rr(ctx, bx + 14, by + 20, bw - 28, bh - 40, 118); ctx.fillStyle = bg; ctx.fill();
     }
     ctx.restore();
-    // 접시 라벨
+    // 트레이 위 작은 나무 팻말
     ctx.save();
-    ctx.font = '700 22px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,238,210,.85)';
-    ctx.fillText('퐁듀 접시', bx + bw / 2, by + 36);
+    ctx.font = '700 19px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lbl = '🫕 퐁듀 접시';
+    const tw = ctx.measureText(lbl).width + 26;
+    rr(ctx, bx + bw / 2 - tw / 2, 20, tw, 30, 15); ctx.fillStyle = 'rgba(44,27,15,.78)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,214,150,.45)'; ctx.lineWidth = 1.6; rr(ctx, bx + bw / 2 - tw / 2, 20, tw, 30, 15); ctx.stroke();
+    ctx.fillStyle = '#ffe9c2'; ctx.fillText(lbl, bx + bw / 2, 36);
     ctx.restore();
 
     // 담긴 재료 그리기 (2열 × 6줄 찰떡 배치)
@@ -297,11 +310,11 @@
       const bob = Math.sin(t / 420 + i * 1.3) * 2;
       // 퐁듀 옷 코팅
       ctx.fillStyle = C.drip;
-      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + 15 + bob, 23, 12, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(sl.x - 14, sl.y + 24 + bob, 4.6, 8, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(sl.x + 13, sl.y + 26 + bob, 4.2, 9, -0.15, 0, Math.PI * 2); ctx.fill();
-      // 재료
-      emoji(ctx, d.emoji, sl.x, sl.y - 2 + bob, 52);
+      ctx.beginPath(); ctx.ellipse(sl.x, sl.y + 16 + bob, 25, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x - 15, sl.y + 26 + bob, 5, 8.5, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sl.x + 14, sl.y + 28 + bob, 4.6, 9.5, -0.15, 0, Math.PI * 2); ctx.fill();
+      // 재료 (v1.2 — 조금 더 큼직하게!)
+      emoji(ctx, d.emoji, sl.x, sl.y - 2 + bob, 56);
       // 반짝
       ctx.fillStyle = 'rgba(255,250,220,.85)';
       ctx.beginPath(); ctx.arc(sl.x - 12, sl.y - 14 + bob, 2.4, 0, Math.PI * 2); ctx.fill();
@@ -312,7 +325,7 @@
       const a = S.anim;
       const u = Math.min(1, (now() - a.start) / a.dur);
       const d = a.dipper;
-      const homeP = { x: 640, y: 96 };
+      const homeP = { x: POT_X + 300, y: 112 };
       const potP = { x: cx, y: rimY + 4 };
       const liftP = { x: cx + 40, y: rimY - 54 };
       const slotP = { x: a.slot.x, y: a.slot.y - 4 };
@@ -401,7 +414,7 @@
   function resetCocoa(silent){
     if(creamCtx) creamCtx.clearRect(0, 0, W, H);
     if(cinnaCtx) cinnaCtx.clearRect(0, 0, W, H);
-    S.marsh = []; S.cinnaSpecks = []; S.creamBlobs = []; S.sipT = 0; S.sipped = false;
+    S.marsh = []; S.cinnaSpecks = []; S.creamBlobs = []; S.sipT = 0; S.sipped = false; S.marshFull = false; lastMarsh = null;
     if(!silent){ LP.toast('☕ 새 핫코코아 한 잔!'); try{ LP.sfx.popSoft(); }catch(e){} }
   }
   function stampCream(x, y){
@@ -428,16 +441,30 @@
     creamCtx.beginPath(); creamCtx.arc(x, y, r * 0.62, 0.3, 2.2); creamCtx.stroke();
     S.creamBlobs.push({ x: x, y: y });
   }
+  function ensureMarshSprite(){
+    if(marshSprite) return marshSprite;
+    const c = document.createElement('canvas'); c.width = 48; c.height = 44;
+    const x = c.getContext('2d');
+    x.fillStyle = 'rgba(50,22,8,.35)'; rr(x, 2, 7, 34, 27, 9); x.fill();
+    const gg = x.createLinearGradient(6, 4, 40, 34);
+    gg.addColorStop(0, '#fffdf8'); gg.addColorStop(0.6, '#fdf0e2'); gg.addColorStop(1, '#eecfb8');
+    rr(x, 4, 4, 34, 28, 9); x.fillStyle = gg; x.fill();
+    x.strokeStyle = 'rgba(200,150,120,.5)'; x.lineWidth = 2; rr(x, 4, 4, 34, 28, 9); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 2.4; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(10, 10); x.lineTo(24, 9); x.stroke();
+    marshSprite = c;
+    return c;
+  }
   function placeMarsh(x, y){
-    // 컵 안쪽(코코아 표면 근처)에만
-    const dx = (x - 450) / 150, dy = (y - 338) / 52;
-    if(dx * dx + dy * dy > 1.05){
-      LP.toast('컵 안쪽에 톡 놓아 줘! 🍬', 1300);
+    // v1.2 — 컵 입술 제한 없음! 휘핑크림 위든 컵 주변이든 캔버스 어디든, 최대 400개까지 톡톡!
+    if(S.marsh.length >= MARSH_MAX){
+      if(!S.marshFull){ S.marshFull = true; LP.toast('🍬 마시멜로가 무려 ' + MARSH_MAX + '개! 대박!', 1700); }
       return;
     }
-    if(S.marsh.length >= 26) return;
-    S.marsh.push({ x: x + LP.rand(-8, 8), y: y + LP.rand(-4, 4), rot: LP.rand(-0.4, 0.4), s: LP.rand(0.9, 1.1) });
-    try{ LP.sfx.tok(); }catch(e){}
+    const px = LP.clamp(x + LP.rand(-7, 7), 14, 886);
+    const py = LP.clamp(y + LP.rand(-5, 5), 12, 660);
+    S.marsh.push({ x: px, y: py, rot: LP.rand(-0.4, 0.4), s: LP.rand(0.86, 1.12) });
+    if(now() - lastMarshSfx > 34){ lastMarshSfx = now(); try{ LP.sfx.tok(); }catch(e){} }
   }
   function sprinkleCinna(x, y){
     if(!cinnaCtx) return;
@@ -520,19 +547,19 @@
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,220,170,.25)';
     ctx.beginPath(); ctx.ellipse(cx, 342, 88 + Math.sin(t / 600) * 5, 23 + Math.sin(t / 600) * 1.5, 0, 0, Math.PI * 2); ctx.stroke();
 
-    // 마시멜로
-    S.marsh.forEach(m => {
-      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot); ctx.scale(m.s, m.s);
-      ctx.fillStyle = 'rgba(50,22,8,.35)'; rr(ctx, -15, -11, 32, 27, 9); ctx.fill();
-      const gg = ctx.createLinearGradient(-16, -14, 16, 14);
-      gg.addColorStop(0, '#fffdf8'); gg.addColorStop(0.6, '#fdf0e2'); gg.addColorStop(1, '#eecfb8');
-      rr(ctx, -16, -14, 32, 27, 9); ctx.fillStyle = gg; ctx.fill();
-      ctx.strokeStyle = 'rgba(200,150,120,.5)'; ctx.lineWidth = 2; rr(ctx, -16, -14, 32, 27, 9); ctx.stroke();
-      ctx.restore();
-    });
-
-    // 휘핑크림 · 시나몬 레이어
+    // 휘핑크림 레이어 → 그 위에 마시멜로 톡톡톡(최대 400개, 어디든!) → 시나몬 가루
     if(creamCtx) ctx.drawImage(creamCanvas, 0, 0);
+    if(S.marsh.length){
+      const sp = ensureMarshSprite();
+      for(let i = 0; i < S.marsh.length; i++){
+        const m = S.marsh[i];
+        const k = m.s * (0.82 + (m.y - 12) / 648 * 0.36);
+        ctx.save();
+        ctx.translate(m.x, m.y); ctx.rotate(m.rot); ctx.scale(k, k);
+        ctx.drawImage(sp, -21, -18, 48, 44);
+        ctx.restore();
+      }
+    }
     if(cinnaCtx) ctx.drawImage(cinnaCanvas, 0, 0);
 
     // 김 모락모락
@@ -611,9 +638,9 @@
   function setTool(tool){
     S.tool = tool;
     document.querySelectorAll('#cocoa-tools .chip').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
-      const hint = LP.$('cocoa-hint');
+    const hint = LP.$('cocoa-hint');
     if(hint) hint.textContent = tool === 'whip' ? '🧁 컵 위를 꾹 끌면 휘핑크림이 쭉쭉! 맨 위까지 높이높이 쌓아 보세요'
-      : tool === 'marsh' ? '🍬 컵 위를 톡 누를 때마다 마시멜로가 하나씩 톡톡!'
+      : tool === 'marsh' ? '🍬 컵 위 아무 곳이나 톡톡! 휘핑크림 위에도 어디든 마구 뿌려져요 (최대 400개)'
       : '✨ 컵 위를 쓱쓱 문지르면 시나몬 가루가 사르르~';
     try{ LP.sfx.tick(); }catch(e){}
   }
@@ -668,10 +695,18 @@
         if(now() - lastSquirt > 90){ lastSquirt = now(); try{ LP.sfx.squirt(); }catch(e){} }
       }
     } else if(S.tool === 'marsh'){
-      if(!isDown) return;
-      if(lastMarsh && Math.abs(lastMarsh.x - x) < 30 && Math.abs(lastMarsh.y - y) < 30 && now() - lastMarsh.t < 250) return;
-      lastMarsh = { x: x, y: y, t: now() };
-      placeMarsh(x, y);
+      if(isDown){
+        if(lastMarsh && Math.abs(lastMarsh.x - x) < 10 && Math.abs(lastMarsh.y - y) < 10 && now() - lastMarsh.t < 120) return;
+        lastMarsh = { x: x, y: y, t: now() };
+        placeMarsh(x, y);
+      } else {
+        if(!lastMarsh){ lastMarsh = { x: x, y: y, t: now() }; placeMarsh(x, y); return; }
+        const d = Math.hypot(x - lastMarsh.x, y - lastMarsh.y);
+        if(d < 13) return;
+        const n = Math.min(14, Math.max(1, Math.floor(d / 14)));
+        for(let i = 1; i <= n; i++) placeMarsh(lastMarsh.x + (x - lastMarsh.x) * i / n, lastMarsh.y + (y - lastMarsh.y) * i / n);
+        lastMarsh = { x: x, y: y, t: now() };
+      }
     } else if(S.tool === 'cinna'){
       const last = S._lastCinna || { x: -999, y: -999 };
       if(isDown || Math.hypot(x - last.x, y - last.y) > 12){
@@ -706,6 +741,7 @@
     cinnaCanvas = document.createElement('canvas'); cinnaCanvas.width = W; cinnaCanvas.height = H;
     cinnaCtx = cinnaCanvas.getContext('2d');
     LP.loadImg(LP.ASSETS.table).then(im => { bgImg = im; }).catch(() => {});
+    LP.loadImg(LP.ASSETS['fondue-board']).then(im => { boardImg = im; }).catch(() => {});
 
     document.querySelectorAll('#kitchen-tabs .tab').forEach(b => LP.tap(b, () => setTab(b.dataset.kitchenTab)));
     document.querySelectorAll('#fondue-dippers .chip').forEach(b => LP.tap(b, () => selectDipper(b.dataset.dip)));

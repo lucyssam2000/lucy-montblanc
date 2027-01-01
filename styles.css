@@ -159,6 +159,11 @@ button:disabled{opacity:.42;cursor:default;}
   color:rgba(176,146,224,.085);white-space:nowrap;line-height:1;
   text-shadow:0 1px 0 rgba(255,232,200,.04);
 }
+/* v1.2 스냅사진관 — 아이 얼굴 위로 워터마크가 지나가지 않도록!
+   화면 전체 대각선 워터마크는 숨기고, 사진 카드 '뒤' 배경에만 은은하게 깔아요 */
+body.on-snap #watermark{display:none;}
+.watermark.snap-wm{position:absolute;inset:-20%;z-index:1;pointer-events:none;}
+.watermark.snap-wm span{font-size:17px;}
 .promise-modal{
   position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;padding:18px;
   background:radial-gradient(circle at 50% 35%, rgba(140,74,36,.44), rgba(20,11,6,.74));
@@ -303,19 +308,66 @@ button:disabled{opacity:.42;cursor:default;}
 @keyframes starTwinkleSoft{0%,100%{opacity:.25;transform:scale(.72);}45%{opacity:1;transform:scale(1.2);}62%{opacity:.7;transform:scale(.95);}}
 .scene-veil{position:absolute;inset:0;z-index:3;pointer-events:none;}
 
-/* ---------- 눈 내리기 (입장) ---------- */
-.snowfall{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;}
+/* ---------- 거센 눈보라 (입장) — 3겹 눈송이 + 비스듬한 바람 줄기 + 눈안개 ---------- */
+.snowfall{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;}
 .snowflake{
-  position:absolute;top:-6%;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;
-  background:radial-gradient(circle,#ffffff 0%,rgba(255,255,255,.85) 55%,rgba(235,245,255,0) 100%);
-  box-shadow:0 0 4px rgba(255,255,255,.65);
-  opacity:var(--o,.85);
+  position:absolute;top:-8%;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;
+  background:radial-gradient(circle,#ffffff 0%,rgba(255,255,255,.88) 55%,rgba(235,245,255,0) 100%);
+  box-shadow:0 0 4px rgba(255,255,255,.7);
+  opacity:var(--o,.85);filter:blur(var(--blur,0px));
+  will-change:transform;
   animation: snowFall var(--t,9s) linear var(--d,0s) infinite;
 }
+.snowflake.near{box-shadow:0 0 8px 2px rgba(255,255,255,.65);}
 @keyframes snowFall{
-  0%{transform:translate(0,0);}
-  50%{transform:translate(var(--sway,18px), 55vh);}
-  100%{transform:translate(calc(var(--sway,18px) * -.4), 112vh);}
+  0%{transform:translate3d(0,-8vh,0);opacity:0;}
+  7%{opacity:var(--o,.85);}
+  35%{transform:translate3d(calc(var(--drift,20vw) * .32 + var(--sway,10px)), 32vh, 0);}
+  68%{transform:translate3d(calc(var(--drift,20vw) * .68 - var(--sway,10px) * .6), 76vh, 0);}
+  93%{opacity:var(--o,.85);}
+  100%{transform:translate3d(var(--drift,20vw), 112vh, 0);opacity:0;}
+}
+.entry-gust{position:absolute;inset:-12%;z-index:4;pointer-events:none;overflow:hidden;}
+.entry-gust::before,
+.entry-gust::after{
+  content:'';position:absolute;inset:-45%;pointer-events:none;mix-blend-mode:screen;
+}
+.entry-gust::before{
+  background:repeating-linear-gradient(102deg, rgba(255,255,255,0) 0 46px, rgba(255,255,255,.075) 78px, rgba(255,255,255,0) 112px 190px);
+  background-size:260% 100%;opacity:.85;
+  animation:gustSheet 3.4s linear infinite;
+}
+.entry-gust::after{
+  background:repeating-linear-gradient(102deg, rgba(235,246,255,0) 0 90px, rgba(235,246,255,.06) 128px, rgba(235,246,255,0) 170px 300px);
+  background-size:300% 100%;opacity:.8;
+  animation:gustSheet 5.2s linear infinite reverse;
+}
+@keyframes gustSheet{0%{transform:translateX(-10%);}100%{transform:translateX(10%);}}
+.gust-streak{
+  position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);border-radius:999px;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.85) 50%,rgba(255,255,255,0));
+  opacity:0;transform:rotate(var(--rot,18deg));filter:blur(.3px);
+  animation:gustStreak var(--t,1.9s) linear var(--d,0s) infinite;
+}
+@keyframes gustStreak{
+  0%{transform:translate(-38vw, -12vh) rotate(var(--rot,18deg)) scaleX(.7);opacity:0;}
+  14%{opacity:.85;}
+  78%{opacity:.65;}
+  100%{transform:translate(64vw, 34vh) rotate(var(--rot,18deg)) scaleX(1.25);opacity:0;}
+}
+.gust-mist{
+  position:absolute;left:-45%;top:var(--y,20%);width:78%;height:26%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.42) 0%, rgba(240,248,255,.22) 38%, rgba(235,246,255,0) 72%);
+  filter:blur(10px);opacity:0;will-change:transform;pointer-events:none;
+  animation:gustMist var(--t,6.5s) ease-in-out var(--d,0s) infinite;
+}
+.gust-mist.m2{height:20%;filter:blur(14px);}
+.gust-mist.m3{height:32%;filter:blur(12px);}
+@keyframes gustMist{
+  0%{transform:translate(-12vw, 0) rotate(16deg) scaleX(.7);opacity:0;}
+  22%{opacity:.95;}
+  62%{opacity:.75;}
+  100%{transform:translate(128vw, 18vh) rotate(16deg) scaleX(1.25);opacity:0;}
 }
 
 /* =========================================================
@@ -615,11 +667,73 @@ button:disabled{opacity:.42;cursor:default;}
   box-shadow:inset 0 0 14px rgba(120,160,230,.16);
 }
 #train-scene.train-night .train-transom-veil{opacity:1;}
+/* v1.2 ☕ 홀짝 말풍선 — 오른쪽 소파 위 (하단 버튼을 절대 가리지 않아요) */
+.train-sip-bubble{
+  position:absolute;left:50.5%;top:56.5%;z-index:11;pointer-events:none;
+  width:max-content;max-width:44%;padding:8px 12px 7px;border-radius:18px;
+  font-family:var(--jua);font-size:12.5px;line-height:1.22;color:#54341c;text-align:center;
+  background:linear-gradient(180deg,#fffaf0,#fdeed2);border:2px solid #e0b076;
+  box-shadow:0 4px 0 rgba(60,30,10,.28), 0 10px 20px rgba(0,0,0,.35);
+  opacity:0;transform:translateY(8px) scale(.72);transform-origin:center bottom;
+  transition:opacity .2s, transform .28s cubic-bezier(.3,1.5,.5,1);
+}
+.train-sip-bubble.show{opacity:1;transform:translateY(0) scale(1);}
+.train-sip-bubble::after{
+  content:'';position:absolute;left:50%;bottom:-7px;margin-left:-5px;width:11px;height:11px;
+  background:#fdeed2;border-right:2px solid #e0b076;border-bottom:2px solid #e0b076;transform:rotate(45deg);
+}
+.train-sip-bubble .sub{display:block;font-family:var(--body);font-weight:700;font-size:9.5px;color:#8b6a4a;margin-top:1px;}
 
 /* =========================================================
    3-2. 🍫 퐁듀 & 주방 · 3-5. 🎁 마켓
    ========================================================= */
-.market-body .stage-card{max-width:min(480px, calc((100dvh - 420px) * 1.286));}
+/* v1.2 마켓 — 조작 패널을 슬림하게! 선물 상자 무대를 훨씬 크게 (900×780) */
+.market-body{padding-left:4px;padding-right:4px;}
+.market-body .stage-col{justify-content:center;gap:4px;}
+.market-body .stage-card{aspect-ratio:900/840;max-width:min(480px, calc((100dvh - 328px) * 1.0714));border-radius:24px;}
+#market-panel{gap:4px;padding:6px 7px 6px;border-radius:18px;}
+.market-hint{font-size:10.5px;font-weight:700;color:#6e5341;text-align:center;line-height:1.25;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.market-level{gap:3px;}
+.market-level .tab{padding:4px 6px 3px;font-size:11px;}
+#market-items{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:100%;}
+.chip.mitem{
+  font-size:9.5px;line-height:1.05;padding:3px 2px 3px 3px;gap:2px;border-radius:10px;
+  justify-content:flex-start;overflow:hidden;box-shadow:0 1.5px 0 rgba(90,55,25,.24);
+  touch-action:none;-webkit-user-select:none;user-select:none;
+}
+.chip.mitem .ci-img{width:16px;height:16px;}
+.chip.mitem.dragging{opacity:.45;}
+.market-ribbon-row{display:flex;align-items:center;gap:4px;justify-content:center;}
+.market-ribbon-label{font-family:var(--jua);font-size:10.5px;color:#6e5341;white-space:nowrap;}
+.chip.rchip{font-size:10px;padding:3px 6px 2px;}
+#market-ribbon{gap:3px;}
+#market-panel .primary-btn{font-size:12.5px;padding:7px 8px 6px;border-radius:13px;}
+#market-panel .ghost-btn{font-size:11px;padding:6px 7px 5px;border-radius:13px;}
+#market-panel .room-notice{font-size:9px;}
+/* 배경 웜라이트 반짝임 — room-market.webp의 전구·랜턴·촛불 위치 */
+.market-twinkle{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;}
+.market-twinkle-inner{position:absolute;}
+.tw-dot{
+  position:absolute;left:var(--x);top:var(--y);width:calc(var(--s) * 1px);aspect-ratio:1;border-radius:50%;
+  transform:translate(-50%,-50%);mix-blend-mode:screen;
+  background:radial-gradient(circle,#fffde8 0%,rgba(255,228,132,.95) 26%,rgba(255,182,72,.45) 52%,rgba(255,160,60,0) 78%);
+  animation:tinkle var(--t,2.2s) ease-in-out var(--d,0s) infinite;
+}
+@keyframes tinkle{
+  0%,100%{opacity:.18;transform:translate(-50%,-50%) scale(.62);}
+  42%{opacity:1;transform:translate(-50%,-50%) scale(1.3);}
+  68%{opacity:.55;transform:translate(-50%,-50%) scale(.95);}
+}
+/* 드래그 중 따라다니는 선물 미리보기 */
+.market-drag-ghost{
+  position:fixed;left:0;top:0;z-index:350;pointer-events:none;width:74px;height:74px;
+  margin-left:-37px;margin-top:-44px;padding:5px;border-radius:16px;
+  background:rgba(255,249,236,.96);border:2px solid #e2ac60;
+  box-shadow:0 6px 18px rgba(0,0,0,.45), 0 0 0 5px rgba(255,214,130,.28);
+  display:flex;align-items:center;justify-content:center;
+  transform:scale(1.08) rotate(-5deg);
+}
+.market-drag-ghost img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 2px 3px rgba(60,30,10,.35));}
 
 /* =========================================================
    3-6. 📸 몽블랑 스냅사진관
@@ -758,12 +872,19 @@ button:disabled{opacity:.42;cursor:default;}
   .primary-btn{font-size:17px;padding:13px 16px 12px;border-radius:18px;}
   .ghost-btn{font-size:15px;padding:12px 14px 11px;border-radius:18px;}
   .stage-card{max-width:640px;width:100%;max-height:100%;}
-  .market-body .stage-card{max-width:min(640px, calc((100dvh - 250px) * 1.286));}
+  .market-body .stage-card{max-width:min(660px, calc((100dvh - 230px) * 1.0714));}
+  .market-body{padding-left:10px;padding-right:10px;}
+  #market-panel{gap:8px;padding:12px 14px;}
+  .market-hint{font-size:13.5px;}
+  .chip.mitem{font-size:12px;padding:5px 5px 4px;gap:4px;border-radius:13px;}
+  .chip.mitem .ci-img{width:22px;height:22px;}
+  .market-ribbon-label{font-size:14px;}
+  .chip.rchip{font-size:13px;padding:6px 12px 5px;} 
 
   /* 전체 화면 무대형 방 */
   .lounge-bar,.ski-bar,.train-bar{gap:14px;bottom:5.6%;left:16%;right:16%;}
   .lchip,.sbtn,.tbtn{font-size:17px;padding:11px 20px 10px;}
-  .ski-hud{top:2%;}
+  .ski-hud{top:7.2%;}
   .ski-status{font-size:18px;padding:8px 20px 7px;}
   .fx-fire-glow,.fx-fire-canvas,.fx-blizzard,.fx-steam,.mug-hotspot,.tree-layer,.tree-glow,.train-window-canvas,.train-mug-hotspot{}
 

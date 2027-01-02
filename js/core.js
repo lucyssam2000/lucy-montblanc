@@ -257,22 +257,26 @@
      부드러운 나무·물방울 톡톡 + 장작 불 + 눈보라 바람
      ========================================================= */
   const Sound = LP.sound = {
-    sfxOn: true, fireOn: true, windOn: true,
+    // 🔇 v1.6 — 모든 앱은 소리 OFF에서 시작 (사용자가 직접 켤 때만)
+    sfxOn: false, fireOn: false, windOn: false,
     ctx: null, master: null, _noise: null,
+    masterBase: 0.9,
     fireNode: null, windNode: null, _crackleTimer: null,
+    stoppers: [],
     init(){
       if(this.ctx) return this.ctx;
       const AC = window.AudioContext || window.webkitAudioContext;
       if(!AC) return null;
       try{ this.ctx = new AC(); }catch(e){ return null; }
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.9;
+      this.master.gain.value = this.masterBase;
       this.master.connect(this.ctx.destination);
       return this.ctx;
     },
     ensure(){
       const c = this.init();
-      if(c && c.state === 'suspended') c.resume().catch(() => {});
+      // 🔇 v1.6 — 소리·불·바람이 모두 OFF면 깨우지 않는다
+      if(c && c.state === 'suspended' && (this.sfxOn || this.fireOn || this.windOn)) c.resume().catch(() => {});
       return c;
     },
     noiseBuffer(){
@@ -286,9 +290,49 @@
       return buf;
     }
   };
-  Sound.sfxOn = LP.store.get('sfx', true) !== false;
-  Sound.fireOn = LP.store.get('fire', true) !== false;
-  Sound.windOn = LP.store.get('wind', true) !== false;
+  // 🔇 v1.6 — 이전에 저장된 '켬' 상태는 무시한다. 페이지를 열면 늘 소리 OFF로 시작.
+  Sound.sfxOn = false;
+  Sound.fireOn = false;
+  Sound.windOn = false;
+
+  /* ---------- 🔇 v1.6 — 모든 소리 즉시 정지 도우미 ---------- */
+  Sound.addStopper = function(fn){
+    if(typeof fn === 'function' && this.stoppers.indexOf(fn) < 0) this.stoppers.push(fn);
+  };
+  Sound.stopAllLoops = function(){
+    this.stoppers.slice().forEach(fn => { try{ fn(); }catch(e){ console.error(e); } });
+  };
+  Sound.muteMaster = function(v){
+    if(!this.ctx || !this.master) return;
+    try{
+      const t = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.setValueAtTime(v, t);
+      this.master.gain.value = v;
+    }catch(e){}
+  };
+  Sound.suspendIfAllOff = function(){
+    if(this.sfxOn || this.fireOn || this.windOn) return;
+    this.muteMaster(0);
+    try{ if(this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }catch(e){}
+  };
+  // 🔇 앱을 나가거나 숨기거나 닫을 때: 장작 불·눈보라·효과음 전부 즉시 정지
+  Sound.silenceAll = function(){
+    Sound.sfxOn = false; Sound.fireOn = false; Sound.windOn = false;
+    document.querySelectorAll('audio').forEach(a => {
+      try{ a.pause(); }catch(e){}
+      try{ a.currentTime = 0; }catch(e){}
+    });
+    try{ this.stopAllLoops(); }catch(e){}
+    this.muteMaster(0);
+    try{ if(this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }catch(e){}
+    document.documentElement.classList.add('no-fire');
+    document.documentElement.classList.add('wind-off');
+    try{ this.syncButtons(); }catch(e){}
+  };
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) Sound.silenceAll(); });
+  window.addEventListener('pagehide', function(){ Sound.silenceAll(); });
+  window.addEventListener('beforeunload', function(){ Sound.silenceAll(); });
 
   function ctxIfOn(){
     if(!Sound.sfxOn) return null;
@@ -348,6 +392,7 @@
 
   /* ---------- 장작 불 앰비언트 ---------- */
   Sound.startFire = function(){
+    if(document.hidden || !this.fireOn) return;   // 🔇 v1.6 — 숨김·OFF 동안에는 시작 금지
     const c = this.ensure(); if(!c || this.fireNode) return;
     try{
       const src = c.createBufferSource(); src.buffer = this.noiseBuffer(); src.loop = true;
@@ -367,13 +412,14 @@
   };
   Sound.stopFire = function(){
     const n = this.fireNode; if(!n) return; this.fireNode = null;
-    try{
-      const c = this.ctx, t = c.currentTime;
-      n.g.gain.cancelScheduledValues(t);
-      n.g.gain.setValueAtTime(Math.max(0.0001, n.g.gain.value), t);
-      n.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-      n.src.stop(t + 0.5); n.lfo.stop(t + 0.5);
-    }catch(e){}
+    // 🔇 v1.6 — 즉시 정지: 게인 0 + 소스·LFO stop + 연결 해제
+    const c = this.ctx;
+    try{ n.g.gain.cancelScheduledValues(c.currentTime); n.g.gain.setValueAtTime(0, c.currentTime); }catch(e){}
+    try{ n.src.stop(); }catch(e){}
+    try{ n.lfo.stop(); }catch(e){}
+    try{ n.src.disconnect(); }catch(e){}
+    try{ n.lfo.disconnect(); }catch(e){}
+    try{ n.g.disconnect(); }catch(e){}
   };
   Sound.crackle = function(){
     const c = this.ctx; if(!c || c.state !== 'running') return;
@@ -396,6 +442,7 @@
   };
   /* ---------- 눈보라 바람 앰비언트 ---------- */
   Sound.startWind = function(){
+    if(document.hidden || !this.windOn) return;   // 🔇 v1.6 — 숨김·OFF 동안에는 시작 금지
     const c = this.ensure(); if(!c || this.windNode) return;
     try{
       const src = c.createBufferSource(); src.buffer = this.noiseBuffer(); src.loop = true;
@@ -419,39 +466,56 @@
   };
   Sound.stopWind = function(){
     const n = this.windNode; if(!n) return; this.windNode = null;
-    try{
-      const c = this.ctx, t = c.currentTime;
-      [[n.g, n.src], [n.g2, n.src2]].forEach(p => {
-        p[0].gain.cancelScheduledValues(t);
-        p[0].gain.setValueAtTime(Math.max(0.0001, p[0].gain.value), t);
-        p[0].gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
-        p[1].stop(t + 0.55);
-      });
-      n.lfo.stop(t + 0.55); n.lfo2.stop(t + 0.55);
-    }catch(e){}
+    // 🔇 v1.6 — 즉시 정지: 두 겹 바람 게인 0 + 소스·LFO stop + 연결 해제
+    const c = this.ctx;
+    [[n.g, n.src], [n.g2, n.src2]].forEach(p => {
+      try{ p[0].gain.cancelScheduledValues(c.currentTime); p[0].gain.setValueAtTime(0, c.currentTime); }catch(e){}
+      try{ p[1].stop(); }catch(e){}
+      try{ p[1].disconnect(); }catch(e){}
+      try{ p[0].disconnect(); }catch(e){}
+    });
+    try{ n.lfo.stop(); }catch(e){}
+    try{ n.lfo2.stop(); }catch(e){}
   };
+  Sound.addStopper(function(){ Sound.stopFire(); });
+  Sound.addStopper(function(){ Sound.stopWind(); });
   Sound.startAmbient = function(){
-    const c = this.ensure(); if(!c) return;
+    if(document.hidden) return;
     if(Sound.fireOn) Sound.startFire();
     if(Sound.windOn) Sound.startWind();
   };
   Sound.toggleFire = function(){
-    Sound.fireOn = !Sound.fireOn; this.ensure();
+    Sound.fireOn = !Sound.fireOn;
     LP.store.set('fire', Sound.fireOn);
-    if(Sound.fireOn) Sound.startFire(); else Sound.stopFire();
+    if(Sound.fireOn){ this.ensure(); this.muteMaster(this.masterBase); Sound.startFire(); }
+    else { Sound.stopFire(); this.suspendIfAllOff(); }
     document.documentElement.classList.toggle('no-fire', !Sound.fireOn);
     Sound.syncButtons();
   };
   Sound.toggleWind = function(){
-    Sound.windOn = !Sound.windOn; this.ensure();
+    Sound.windOn = !Sound.windOn;
     LP.store.set('wind', Sound.windOn);
-    if(Sound.windOn) Sound.startWind(); else Sound.stopWind();
+    if(Sound.windOn){ this.ensure(); this.muteMaster(this.masterBase); Sound.startWind(); }
+    else { Sound.stopWind(); this.suspendIfAllOff(); }
     document.documentElement.classList.toggle('wind-off', !Sound.windOn);
     Sound.syncButtons();
   };
   Sound.toggleSfx = function(){
-    Sound.sfxOn = !Sound.sfxOn; this.ensure();
+    Sound.sfxOn = !Sound.sfxOn;
     LP.store.set('sfx', Sound.sfxOn);
+    if(Sound.sfxOn){
+      this.ensure();
+      this.muteMaster(this.masterBase);
+    } else {
+      // 🔇 v1.6 — 소리 OFF → 장작 불·눈보라까지 즉시 정지, 마스터 0, 모두 꺼졌으면 컨텍스트 재움
+      Sound.fireOn = false; Sound.windOn = false;
+      LP.store.set('fire', false); LP.store.set('wind', false);
+      Sound.stopFire(); Sound.stopWind();
+      document.documentElement.classList.add('no-fire');
+      document.documentElement.classList.add('wind-off');
+      this.muteMaster(0);
+      this.suspendIfAllOff();
+    }
     Sound.syncButtons();
     if(Sound.sfxOn) LP.sfx.tick();
   };
@@ -949,11 +1013,11 @@
     }
   };
   LP.initNav = function(){
-    // 첫 사용자 제스처에서 오디오 깨우기 + 장작 불·눈보라 시작
+    // 첫 사용자 제스처 — 🔇 v1.6: 자동으로 불·눈보라·소리를 켜지 않는다
     let unlocked = false;
     const unlock = () => {
       if(unlocked) return; unlocked = true;
-      Sound.startAmbient();
+      if(Sound.sfxOn || Sound.fireOn || Sound.windOn) Sound.startAmbient();
     };
     window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true });
